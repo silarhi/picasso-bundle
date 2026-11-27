@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A `name` key inside a placeholder, preset, loader or transformer entry no longer renames the entry after its value without a word (`presets: { card: { name: thumb } }` declared a `thumb` preset): it is rejected as an unrecognized option, since the key already names the entry. A list of entries (`presets: [{ name: card, width: 400 }]`, or XML) is still named by its `name`.
+- Glide answers a 404 (`UndecodableImageException`) instead of a 500 for two more broken sources: an empty file, which intervention/image 4 rejects with an `InvalidArgumentException` of its own ("Unable to decode from empty string") rather than a `DecoderException`, and, with the `vips` driver, a corrupt image whose header reads fine (e.g. a bad Huffman table in a JPEG): libvips loads lazily, so the failure only surfaces when the encoder pulls the pixels, as php-vips' `Jcupitt\Vips\Exception` naming a loader (`VipsJpeg: …`, `gifload_buffer: …`, `webp2vips: …`), alone or behind an `EncoderException` ("Failed to encode WEBP image format").
+- With the `vips` driver, the libvips error buffer is cleared before each render. php-vips only clears it when it throws, so a long-running worker (FrankenPHP worker mode, RoadRunner) kept every warning of the renders that succeeded, one ``jpegload_buffer: no property named `n'`` line per decoded image among them, and the next failure carried them all: hundreds of lines, stale load errors included.
 
 ## [2.9.0] - 2026-11-27
 

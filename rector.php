@@ -16,6 +16,7 @@ use Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveReturnTagIncompatibleWithNativeTypeRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
+use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Symfony\Symfony72\Rector\StmtsAwareInterface\PushRequestToRequestStackConstructorRector;
 use Rector\Symfony\Symfony73\Rector\Class_\CommandHelpToAttributeRector;
 
@@ -45,6 +46,9 @@ return RectorConfig::configure()
             __DIR__ . '/src/Transformer/ImgixTransformer.php',
             __DIR__ . '/tests/Controller/ImageControllerTest.php',
         ],
+        // Would name intervention/image 4's InvalidArgumentException, missing under intervention/image 2 and 3 (PHPStan on
+        // the lowest PHP installs 3): GlideTransformer only matches it, by name
+        StringClassNameToClassConstantRector::class => [__DIR__ . '/src/Transformer/GlideTransformer.php'],
         // RequestStack takes its requests in the constructor only since Symfony 7.2, the bundle still supports 6.4
         PushRequestToRequestStackConstructorRector::class,
         // #[AsCommand] takes a help text only since Symfony 7.3

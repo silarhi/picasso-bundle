@@ -27,6 +27,7 @@ use League\Flysystem\UnableToCheckFileExistence;
 use League\Flysystem\UnableToReadFile;
 use League\Glide\Api\Encoder;
 use League\Glide\Filesystem\FilesystemException;
+use League\Glide\Server;
 use League\Glide\Signatures\Signature;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -54,7 +55,9 @@ use Silarhi\PicassoBundle\Source\LocalImageSource;
 use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 use Silarhi\PicassoBundle\Tests\Source\Stub\ObjectStoreFailures;
 use Silarhi\PicassoBundle\Tests\Transformer\Stub\CountingFilesystem;
+use Silarhi\PicassoBundle\Tests\Transformer\Stub\FailingApi;
 use Silarhi\PicassoBundle\Tests\Transformer\Stub\RacyCacheAdapter;
+use Silarhi\PicassoBundle\Tests\Transformer\Stub\VipsException;
 use Silarhi\PicassoBundle\Transformer\DeferredCacheWriter;
 use Silarhi\PicassoBundle\Transformer\GlideSignature;
 use Silarhi\PicassoBundle\Transformer\GlideTransformer;
@@ -104,6 +107,10 @@ class GlideTransformerServeTest extends TestCase
         yield 'truncated PNG' => ['truncated.png', substr($png, 0, intdiv(strlen($png), 2))];
         // A document uploaded where an image was expected.
         yield 'PDF named as an image' => ['document.jpg', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"];
+        // An upload that stored no bytes: intervention/image 4 rejects it before any decoder runs.
+        yield 'empty file' => ['empty.jpg', ''];
+        // A header that reads fine over image data that does not decode.
+        yield 'corrupt Huffman table' => ['corrupt.jpg', self::corruptHuffmanTable()];
     }
 
     #[DataProvider('undecodableSourceProvider')]
@@ -121,6 +128,90 @@ class GlideTransformerServeTest extends TestCase
             $this->createSignedRequest($filename, ['w' => '10', 'fm' => 'webp']),
             ['transformer' => 'glide', 'loader' => 'filesystem'],
         );
+    }
+
+    /**
+     * @return iterable<string, array{Throwable}>
+     */
+    public static function vipsLoadFailureProvider(): iterable
+    {
+        // What a long-running worker kept in the libvips error buffer before it was cleared on each render
+        $unknownProperties = str_repeat("jpegload_buffer: no property named `n'\n", 200);
+
+        // libvips loads lazily: a corrupt source passing the header read fails once the encoder pulls its pixels.
+        // intervention/image-driver-vips 4 wraps php-vips' exception in an EncoderException...
+        yield 'corrupt JPEG, vips driver 4' => [new RuntimeException('Failed to encode WEBP image format ', 0, self::vipsException("libvips error: {$unknownProperties}VipsJpeg: Corrupt JPEG data: premature end of data segment\nVipsJpeg: Bogus Huffman table definition\n"))];
+        // ...driver 1 lets it through.
+        yield 'corrupt JPEG, vips driver 1' => [self::vipsException("libvips error: jpegload_buffer: no property named `n'\nVipsJpeg: Bogus Huffman table definition\n")];
+        yield 'truncated WebP' => [self::vipsException("libvips error: webp2vips: unable to read pixels\nwebpload_buffer: load error\n")];
+        yield 'corrupt GIF' => [self::vipsException("libvips error: gifload_buffer: Invalid frame data\n")];
+    }
+
+    #[DataProvider('vipsLoadFailureProvider')]
+    public function testServeThrowsUndecodableImageExceptionWhenVipsFailsToLoadTheSource(Throwable $failure): void
+    {
+        $transformer = $this->createTransformer($this->tempDir . '/cache');
+        $this->failRendersWith($transformer, $failure);
+
+        try {
+            $this->serveFixture($transformer);
+            self::fail('The load failure should have been reported as an undecodable image.');
+        } catch (UndecodableImageException $e) {
+            self::assertSame($failure, $e->getPrevious());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Throwable}>
+     */
+    public static function notALoadFailureProvider(): iterable
+    {
+        $unknownProperties = str_repeat("jpegload_buffer: no property named `n'\n", 3);
+
+        yield 'vips error of no loader' => [new RuntimeException('Failed to encode WEBP image format ', 0, self::vipsException("libvips error: {$unknownProperties}vips_malloc: out of memory allocating 1000000 bytes\n"))];
+        yield 'unknown loader properties only' => [self::vipsException("libvips error: {$unknownProperties}")];
+        yield 'load error outside php-vips' => [new RuntimeException('VipsJpeg: Bogus Huffman table definition')];
+        yield 'empty-input message outside intervention/image' => [new RuntimeException('Unable to decode from empty string')];
+    }
+
+    #[DataProvider('notALoadFailureProvider')]
+    public function testServeRethrowsRenderErrorsThatAreNotLoadFailures(Throwable $failure): void
+    {
+        $transformer = $this->createTransformer($this->tempDir . '/cache');
+        $this->failRendersWith($transformer, $failure);
+
+        try {
+            $this->serveFixture($transformer);
+            self::fail('The render failure should have been rethrown.');
+        } catch (Throwable $e) {
+            self::assertSame($failure, $e);
+        }
+    }
+
+    public function testServeLeavesTheVipsErrorsOfEarlierRendersOutOfAFailure(): void
+    {
+        $transformer = $this->createVipsTransformer();
+        // Rendered, but with libjpeg warnings libvips keeps in its error buffer
+        file_put_contents($this->tempDir . '/source/truncated.jpg', $this->truncatedJpeg());
+        file_put_contents($this->tempDir . '/source/corrupt.jpg', self::corruptHuffmanTable());
+        $loader = $this->createLoader($this->tempDir . '/source');
+        $context = ['transformer' => 'glide', 'loader' => 'filesystem'];
+
+        $response = $transformer->serve($loader, 'truncated.jpg', $this->createSignedRequest('truncated.jpg', ['w' => '10', 'fm' => 'webp']), $context);
+        self::assertSame(200, $response->getStatusCode());
+
+        try {
+            $transformer->serve($loader, 'corrupt.jpg', $this->createSignedRequest('corrupt.jpg', ['w' => '10', 'fm' => 'webp']), $context);
+            self::fail('The corrupt JPEG should have been reported as an undecodable image.');
+        } catch (UndecodableImageException $e) {
+            $messages = '';
+            for ($cause = $e->getPrevious(); $cause instanceof Throwable; $cause = $cause->getPrevious()) {
+                $messages .= $cause->getMessage() . "\n";
+            }
+
+            self::assertStringContainsString('Bogus Huffman table definition', $messages);
+            self::assertStringNotContainsStringIgnoringCase('premature end', $messages, 'The warnings of the earlier render must have been cleared.');
+        }
     }
 
     public function testServeReturnsCachedImageWhenAConcurrentRequestWroteItFirst(): void
@@ -977,6 +1068,76 @@ class GlideTransformerServeTest extends TestCase
             $this->createSignedRequest('photo.jpg', ['w' => '10', 'fm' => 'webp']),
             ['transformer' => 'glide', 'loader' => 'flysystem'],
         );
+    }
+
+    /**
+     * The fixture photo with an impossible symbol (0x87, past the 16 DC categories)
+     * in its luminance DC Huffman table. The header reads fine; libjpeg only rejects
+     * the table once decompression starts, which libvips defers to the encoder.
+     */
+    private static function corruptHuffmanTable(): string
+    {
+        $jpeg = (string) file_get_contents(__DIR__ . '/../Fixtures/photo.jpg');
+        // DHT marker, length 31, class 0 (DC) id 0, then 16 code counts before the symbols
+        $table = strpos($jpeg, "\xFF\xC4\x00\x1F\x00");
+        assert(false !== $table);
+        $jpeg[$table + 21] = "\x87";
+
+        return $jpeg;
+    }
+
+    /**
+     * A JPEG cut short: libvips renders it, logging libjpeg's warnings.
+     */
+    private function truncatedJpeg(): string
+    {
+        $image = imagecreatetruecolor(400, 300);
+        assert(false !== $image);
+        for ($x = 0; $x < 400; $x += 7) {
+            imagefilledrectangle($image, $x, 0, $x + 3, 300, (int) imagecolorallocate($image, $x % 255, ($x * 3) % 255, 90));
+        }
+
+        ob_start();
+        imagejpeg($image, null, 90);
+        $jpeg = (string) ob_get_clean();
+
+        return substr($jpeg, 0, (int) (strlen($jpeg) * 0.6));
+    }
+
+    /**
+     * The exception php-vips throws, or its stand-in where php-vips is not installed.
+     */
+    private static function vipsException(string $message): Throwable
+    {
+        $class = 'Jcupitt\Vips\Exception';
+        if (!class_exists($class)) {
+            class_alias(VipsException::class, $class);
+        }
+
+        assert(is_a($class, Throwable::class, true));
+
+        return new $class($message); // @phpstan-ignore class.notFound (php-vips is not a dev dependency)
+    }
+
+    private function failRendersWith(GlideTransformer $transformer, Throwable $failure): void
+    {
+        $server = (new ReflectionProperty(GlideTransformer::class, 'server'))->getValue($transformer);
+        assert($server instanceof Server);
+        $server->setApi(new FailingApi($failure));
+    }
+
+    private function createVipsTransformer(): GlideTransformer
+    {
+        $driverClass = GlideTransformer::driverClass('vips');
+        if (null === $driverClass || !class_exists($driverClass)) {
+            self::markTestSkipped('The "vips" driver package is not installed.');
+        }
+
+        try {
+            return $this->createTransformer($this->tempDir . '/cache', driver: 'vips');
+        } catch (Throwable $e) {
+            self::markTestSkipped(sprintf('The "vips" driver cannot run here: %s', $e->getMessage()));
+        }
     }
 
     private function serveFixture(GlideTransformer $transformer): Response
