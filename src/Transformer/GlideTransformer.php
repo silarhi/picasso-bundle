@@ -13,12 +13,15 @@ declare(strict_types=1);
 
 namespace Silarhi\PicassoBundle\Transformer;
 
+use FFI;
+
 use function in_array;
 
 use Intervention\Image\Exceptions\DecoderException;
 use InvalidArgumentException;
 
 use function is_array;
+use function is_callable;
 use function is_scalar;
 use function is_string;
 
@@ -146,6 +149,42 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
     ];
 
     /**
+     * What intervention/image 4 throws for an empty (or null) source, before any
+     * decoder runs: an argument exception of its own, not a DecoderException, so
+     * it is told apart from other argument errors by its "Unable to decode from"
+     * message.
+     */
+    private const EMPTY_INPUT_EXCEPTION = 'Intervention\\Image\\Exceptions\\InvalidArgumentException';
+
+    /**
+     * What php-vips throws, alone (intervention/image-driver-vips 1) or as the
+     * previous of an EncoderException (driver 4). libvips loads lazily, so a
+     * corrupt source that passes the header read only fails once the encoder
+     * pulls its pixels.
+     */
+    private const VIPS_EXCEPTION = 'Jcupitt\\Vips\\Exception';
+
+    /**
+     * php-vips' access to the libvips library, whose error buffer it only clears
+     * when it throws.
+     */
+    private const VIPS_FFI = 'Jcupitt\\Vips\\FFI';
+
+    /**
+     * A libvips error line naming a loader: "jpegload_buffer: …", "gifload_buffer: …",
+     * "webp2vips: …", "VipsForeignLoadPng: …", or libjpeg's "VipsJpeg: Corrupt JPEG
+     * data…" (libjpeg reports decompression errors under that domain).
+     */
+    private const VIPS_LOAD_ERROR = '/^(?:\w+load(?:_buffer|_source)?|\w+2vips|VipsForeignLoad\w*|VipsJpeg): /';
+
+    /**
+     * Lines libvips logs, without failing, for each option the vips driver passes
+     * a loader that does not have it ("jpegload_buffer: no property named `n'"):
+     * not a load error.
+     */
+    private const VIPS_UNKNOWN_PROPERTY = '/^\w+: no property named /';
+
+    /**
      * Intervention drivers known by name, beyond the "gd" and "imagick" Glide resolves itself.
      */
     private const DRIVERS = [
@@ -170,6 +209,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
     private FilesystemOperator $cacheStorage;
     private UrlTemplates $urlTemplates;
     private bool $hasWatermarks;
+    private bool $usesVips;
 
     /**
      * Local directory a miss is rendered to when cache writes are deferred. Only
@@ -231,10 +271,13 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
             );
         }
 
+        $driverClass = self::DRIVERS[$driver] ?? $driver;
+        $this->usesVips = is_a($driverClass, self::DRIVERS['vips'], true);
+
         $serverConfig = [
             'source' => $resolvedCache,
             'cache' => $resolvedCache,
-            'driver' => self::DRIVERS[$driver] ?? $driver,
+            'driver' => $driverClass,
         ];
 
         if (null !== $maxImageSize) {
@@ -454,6 +497,10 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
 
         $lockHandedOver = false;
 
+        if ($this->usesVips) {
+            $this->clearVipsErrors();
+        }
+
         try {
             /** @var Response $response */
             $response = $this->server->getImageResponse($path, $params);
@@ -541,7 +588,58 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
             }
         }
 
+        // Class names in variables: only one intervention/image major is installed at a time, and php-vips is optional
+        $emptyInputException = self::EMPTY_INPUT_EXCEPTION;
+        if (str_starts_with($e->getMessage(), 'Unable to decode from') && $e instanceof $emptyInputException) {
+            return true;
+        }
+
+        $vipsException = self::VIPS_EXCEPTION;
+        for ($cause = $e; $cause instanceof Throwable; $cause = $cause->getPrevious()) {
+            if ($this->isVipsLoadError($cause->getMessage()) && $cause instanceof $vipsException) {
+                return true;
+            }
+        }
+
         return false;
+    }
+
+    /**
+     * Whether a php-vips message ("libvips error: " then the error buffer, one
+     * error per line) holds an error of a loader, past the lines that are not one.
+     */
+    private function isVipsLoadError(string $message): bool
+    {
+        $buffer = str_starts_with($message, 'libvips error: ') ? substr($message, 15) : $message;
+
+        foreach (explode("\n", $buffer) as $line) {
+            $line = trim($line);
+            if (1 !== preg_match(self::VIPS_UNKNOWN_PROPERTY, $line) && 1 === preg_match(self::VIPS_LOAD_ERROR, $line)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Empties the error buffer of libvips, which is process-wide and which php-vips
+     * only clears when it throws: the warnings of the renders that succeeded (a
+     * "no property named" line per decoded image, libjpeg's "Corrupt JPEG data"
+     * warnings) pile up in a long-running worker, and the next failure would carry
+     * them all, stale load errors included.
+     */
+    private function clearVipsErrors(): void
+    {
+        $vips = [self::VIPS_FFI, 'vips'];
+        if (!is_callable($vips)) {
+            return;
+        }
+
+        $ffi = $vips();
+        if ($ffi instanceof FFI) {
+            $ffi->vips_error_clear(); // @phpstan-ignore method.notFound (a C function FFI binds at runtime)
+        }
     }
 
     /**

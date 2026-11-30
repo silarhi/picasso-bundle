@@ -49,10 +49,10 @@ Loaders and transformers registered with the attributes take it as `urlAlias`: `
 
 The image controller answers a `404 Not Found` whenever an image cannot be served, and wraps the reason in a `NotFoundHttpException` whose previous exception tells the cases apart:
 
-| Cause                                                                                   | Previous exception          |
-| --------------------------------------------------------------------------------------- | --------------------------- |
-| Source file missing, invalid signature, malformed public-cache path                     | `ImageNotFoundException`    |
-| Source file exists but is not a decodable image (truncated upload, PDF named `.jpg`...) | `UndecodableImageException` |
+| Cause                                                                                              | Previous exception          |
+| -------------------------------------------------------------------------------------------------- | --------------------------- |
+| Source file missing, invalid signature, malformed public-cache path                                | `ImageNotFoundException`    |
+| Source file exists but is not a decodable image (empty or truncated upload, PDF named `.jpg`, ...) | `UndecodableImageException` |
 
 This lets a `kernel.exception` listener react to one case only. For instance, an application redirecting unservable image URLs to the original file should do so for `ImageNotFoundException` only: for an `UndecodableImageException` the original _is_ the broken file.
 
