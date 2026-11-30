@@ -16,6 +16,9 @@ namespace Silarhi\PicassoBundle\Tests\Functional;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Silarhi\PicassoBundle\PicassoBundle;
+
+use function sprintf;
+
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -123,6 +126,39 @@ class ConfigurationTest extends TestCase
         $this->expectExceptionMessageMatches('/A modifier must be an integer or a string/');
 
         $this->processConfig(['presets' => ['card' => ['modifiers' => ['bri' => 1.5]]]]);
+    }
+
+    // --- Entry names ---
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function provideEntriesWithANameOption(): iterable
+    {
+        yield 'placeholder' => ['placeholders', ['type' => 'transformer']];
+        yield 'preset' => ['presets', ['width' => 400]];
+        yield 'loader' => ['loaders', ['type' => 'filesystem', 'path' => '/srv/uploads']];
+        yield 'transformer' => ['transformers', ['type' => 'glide', 'sign_key' => 'secret']];
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    #[DataProvider('provideEntriesWithANameOption')]
+    public function testANameOptionDoesNotRenameAnEntry(string $node, array $entry): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(sprintf('Unrecognized option "name" under "picasso.%s.card": the key "card" already names this entry, rename the key instead.', $node));
+
+        $this->processConfig([$node => ['card' => ['name' => 'other', ...$entry]]]);
+    }
+
+    public function testAListOfEntriesIsNamedByTheirNameOption(): void
+    {
+        $config = $this->processConfig(['presets' => [['name' => 'card', 'width' => 400]]]);
+
+        self::assertSame(['card'], array_keys($config['presets']));
+        self::assertSame(400, $config['presets']['card']['width']);
     }
 
     // --- Formats validation ---
