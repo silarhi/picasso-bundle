@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Silarhi\PicassoBundle;
 
 use function array_is_list;
+use function array_key_exists;
 use function assert;
 use function count;
 use function dirname;
@@ -76,6 +77,7 @@ use function sprintf;
 
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -288,6 +290,7 @@ final class PicassoBundle extends AbstractBundle
                     ->info('Default placeholder name. Auto-detected when only one is configured.')
                 ->end()
                 ->arrayNode('placeholders')
+                    ->beforeNormalization()->ifArray()->then(static fn (array $v): array => self::rejectNameOption('placeholders', $v))->end()
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
@@ -342,6 +345,7 @@ final class PicassoBundle extends AbstractBundle
                 ->end()
                 ->arrayNode('presets')
                     ->info('Named sets of rendering options, applied with the "preset" option of the component, the Twig functions and ImageHelperInterface. Options given explicitly win.')
+                    ->beforeNormalization()->ifArray()->then(static fn (array $v): array => self::rejectNameOption('presets', $v))->end()
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
@@ -375,6 +379,7 @@ final class PicassoBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->arrayNode('loaders')
+                    ->beforeNormalization()->ifArray()->then(static fn (array $v): array => self::rejectNameOption('loaders', $v))->end()
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
@@ -457,6 +462,7 @@ final class PicassoBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->arrayNode('transformers')
+                    ->beforeNormalization()->ifArray()->then(static fn (array $v): array => self::rejectNameOption('transformers', $v))->end()
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
@@ -1213,6 +1219,29 @@ final class PicassoBundle extends AbstractBundle
         }
 
         return true;
+    }
+
+    /**
+     * useAttributeAsKey('name') renames an entry given a "name" key after its value, without a word, and no entry has a
+     * "name" option: reject it. Lists (XML, or a YAML list of entries) keep naming their entries with it.
+     *
+     * @param array<mixed> $entries
+     *
+     * @return array<mixed>
+     */
+    private static function rejectNameOption(string $node, array $entries): array
+    {
+        foreach ($entries as $key => $entry) {
+            if (is_string($key) && is_array($entry) && array_key_exists('name', $entry)) {
+                $path = sprintf('picasso.%s.%s', $node, $key);
+                $exception = new InvalidConfigurationException(sprintf('Unrecognized option "name" under "%s": the key "%s" already names this entry, rename the key instead.', $path, $key));
+                $exception->setPath($path);
+
+                throw $exception;
+            }
+        }
+
+        return $entries;
     }
 
     /**
