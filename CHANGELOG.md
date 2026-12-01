@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.10.0] - Unreleased
 
+### Added
+
+- Documentation: [Protecting image URLs](https://picasso-bundle.silarhi.dev/guides/protecting-urls/), what keeps strangers from making your server or CDN render images on demand, per transformer, and [Replacing an original](https://picasso-bundle.silarhi.dev/guides/cache-purge/#replacing-an-original), why a new path per version of an image beats purging.
+
 ### Changed
 
 - The modifiers of a preset are checked when the container is compiled, against the transformer the preset renders with when a template names neither a loader nor a transformer: a modifier it cannot apply (`sharpen` for Glide, `mark` without Glide `watermarks`, `gam` with Imgix…) now fails the container build instead of the first page rendering the preset ([Presets](https://picasso-bundle.silarhi.dev/guides/presets/#checked-when-the-container-is-compiled)). Custom transformers join in by implementing the new `ModifierAwareTransformerInterface` ([Checking modifiers](https://picasso-bundle.silarhi.dev/transformers/custom/#checking-modifiers)).
