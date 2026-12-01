@@ -75,11 +75,15 @@ interface ImageHelperInterface
      * @param list<string>|null                   $formats         Output formats, in order of preference, replacing the
      *                                                             configured ones (else the preset's): the last one is the
      *                                                             <img>'s, the others become <source> elements
+     * @param string|null                         $layout          "fixed", "constrained" or "full-width" (else the preset's,
+     *                                                             else the configured default_layout): derives the sizes
+     *                                                             attribute, the widest srcset candidate and an inline style
      *
      * @throws InvalidRouteException          When the loader is private and no route is given, the transformer cannot
      *                                        serve a route, or a route parameter clashes with a transformation param
      * @throws InvalidTransformationException When the transformer cannot express a modifier, an art-direction entry
-     *                                        has an unknown key or a value of the wrong type, or a format is unknown
+     *                                        has an unknown key or a value of the wrong type, or a format or the
+     *                                        layout is unknown
      * @throws PresetNotFoundException        When a preset is not configured
      */
     public function imageData(
@@ -108,6 +112,7 @@ interface ImageHelperInterface
         ?string $preset = null,
         array $artDirection = [],
         ?array $formats = null,
+        ?string $layout = null,
     ): ImageRenderData;
 
     /**

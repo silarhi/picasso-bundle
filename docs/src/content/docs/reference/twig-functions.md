@@ -39,7 +39,7 @@ All available parameters mirror the `<twig:Picasso:Image>` component:
 `transformer`, `quality`, `fit`, `placeholder`, `placeholderData`, `priority`,
 `loading`, `fetchPriority`, `unoptimized`, `resolveMetadata`, `context`,
 `attributes`, `route`, `routeParameters`, `preset`, `modifiers`, `artDirection`,
-`formats`.
+`formats`, `layout`.
 
 See [Component Properties](/reference/component/#properties) for the full reference.
 

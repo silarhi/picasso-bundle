@@ -66,6 +66,9 @@ class AuthoringKernel extends AbstractPicassoKernel
                     'width' => 40,
                     'formats' => ['webp', 'png'],
                 ],
+                'banner' => [
+                    'layout' => 'full-width',
+                ],
             ],
             'loaders' => [
                 'filesystem' => [

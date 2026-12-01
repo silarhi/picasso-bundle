@@ -44,6 +44,7 @@ The `<twig:Picasso:Image>` component renders a responsive `<picture>` element wi
 | `preset`          | `string`       | —       | Named [preset](/guides/presets/) filling the props not given          |
 | `modifiers`       | `array`        | `[]`    | [Modifiers](/guides/modifiers/) in Glide's vocabulary (`{flip: 'h'}`) |
 | `artDirection`    | `array`        | `[]`    | [Art-directed sources](/guides/art-direction/) by media query         |
+| `layout`          | `string`       | —       | [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
 | `formats`         | `list<string>` | —       | [Output formats](/guides/responsive-images/#formats) replacing the configured ones (`['webp', 'png']`) |
 
 ### Automatic Dimension Detection

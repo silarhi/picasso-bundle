@@ -38,15 +38,25 @@ class SrcsetGenerator
     /**
      * Determine which widths to include in the srcset.
      *
+     * @param int|null $maxWidth Widest candidate of a responsive srcset, itself a candidate (e.g. twice the width of an
+     *                           image never displayed wider than its width)
+     *
      * @return int[]
      */
-    public function getWidths(?string $sizes, ?int $width): array
+    public function getWidths(?string $sizes, ?int $width, ?int $maxWidth = null): array
     {
         if (null !== $width && null === $sizes) {
             return [$width, $width * 2];
         }
 
-        return $this->getAllWidths();
+        if (null === $maxWidth) {
+            return $this->getAllWidths();
+        }
+
+        $widths = [...array_filter($this->getAllWidths(), static fn (int $w): bool => $w < $maxWidth), ...(null !== $width ? [$width] : []), $maxWidth];
+        sort($widths);
+
+        return array_values(array_unique($widths));
     }
 
     /**
@@ -65,6 +75,7 @@ class SrcsetGenerator
      *
      * @param TransformerContext        $context
      * @param array<string, int|string> $modifiers
+     * @param int|null                  $maxWidth  Widest candidate of a responsive srcset (see getWidths())
      *
      * @return SrcsetEntry[]
      */
@@ -81,10 +92,11 @@ class SrcsetGenerator
         ?int $sourceWidth = null,
         ?int $sourceHeight = null,
         array $modifiers = [],
+        ?int $maxWidth = null,
     ): array {
         $quality ??= $this->defaultQuality;
         $fit ??= $this->defaultFit;
-        $widths = $this->getWidths($sizes, $width);
+        $widths = $this->getWidths($sizes, $width, $maxWidth);
         $isFixed = null === $sizes && null !== $width;
 
         // Prevent upscaling: cap widths to source width, and for a crop with a given ratio,

@@ -54,6 +54,7 @@ use Silarhi\PicassoBundle\Placeholder\PlaceholderInterface;
 use Silarhi\PicassoBundle\Placeholder\TransformerPlaceholder;
 use Silarhi\PicassoBundle\Service\ImageHelper;
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
+use Silarhi\PicassoBundle\Service\ImageLayout;
 use Silarhi\PicassoBundle\Service\ImagePipeline;
 use Silarhi\PicassoBundle\Service\ImagePreloader;
 use Silarhi\PicassoBundle\Service\ImageServer;
@@ -239,6 +240,11 @@ final class PicassoBundle extends AbstractBundle
                     ->defaultValue('contain')
                     ->info('Default fit mode (contain, cover, crop, fill).')
                 ->end()
+                ->enumNode('default_layout')
+                    ->values([null, ...ImageLayout::LAYOUTS])
+                    ->defaultNull()
+                    ->info('Layout of images that set none: "fixed", "constrained" (never wider than its width, shrinks with its container) or "full-width". Derives the sizes attribute, the widest srcset candidate and an inline style. Null renders neither.')
+                ->end()
                 ->scalarNode('cache')
                     ->defaultTrue()
                     ->info('PSR-6 cache pool for metadata guessing and BlurHash generation. true (default) uses cache.app, false disables caching, or pass a service ID string.')
@@ -378,6 +384,11 @@ final class PicassoBundle extends AbstractBundle
                                         ->thenInvalid('A modifier must be an integer or a string, %s given.')
                                     ->end()
                                 ->end()
+                            ->end()
+                            ->enumNode('layout')
+                                ->values([null, ...ImageLayout::LAYOUTS])
+                                ->defaultNull()
+                                ->info('Layout: fixed, constrained or full-width.')
                             ->end()
                             ->arrayNode('formats')
                                 ->info('Output formats replacing the global "formats" (e.g. [webp, png] for transparent logos): the last one is the <img>\'s.')
@@ -578,7 +589,8 @@ final class PicassoBundle extends AbstractBundle
          *     formats: list<string>,
          *     default_quality: int|null,
          *     default_fit: string,
-         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>}>,
+         *     default_layout: string|null,
+         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>, layout: string|null}>,
          *     placeholders: array<string, array{enabled: bool, type: string|null, size: int, blur: int|null, quality: int|null, fit: string|null, format: string|null, components_x: int, components_y: int, driver: string, service: string|null}>,
          *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
          *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, auto_format: bool, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
@@ -800,7 +812,6 @@ final class PicassoBundle extends AbstractBundle
             if (null === $type) {
                 throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s" must specify a "type" (glide, imgix, or service).', $name));
             }
-
             if ($transformerConfig['auto_format'] && 'imgix' !== $type) {
                 throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s": the "auto_format" option is only supported by imgix transformers.', $name));
             }
@@ -1073,6 +1084,7 @@ final class PicassoBundle extends AbstractBundle
                 '$transformer' => $preset['transformer'],
                 '$modifiers' => $preset['modifiers'],
                 '$formats' => [] !== $preset['formats'] ? $preset['formats'] : null,
+                '$layout' => $preset['layout'],
             ]);
         }
         $services->set('picasso.preset_registry', PresetRegistry::class)
@@ -1095,6 +1107,7 @@ final class PicassoBundle extends AbstractBundle
                 service('debug.stopwatch')->nullOnInvalid(),
                 $preload ? service('.picasso.image_preloader') : null,
                 service('picasso.preset_registry'),
+                $config['default_layout'],
             ]);
         $services->alias(ImageHelper::class, 'picasso.image_helper');
         $services->alias(ImageHelperInterface::class, 'picasso.image_helper');

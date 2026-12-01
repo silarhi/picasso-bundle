@@ -72,6 +72,18 @@ class SrcsetGeneratorTest extends TestCase
         self::assertSame([400, 800], $widths);
     }
 
+    public function testGetWidthsUpToAMaxWidth(): void
+    {
+        $widths = $this->generator->getWidths(sizes: '(min-width: 400px) 400px, 100vw', width: 400, maxWidth: 800);
+
+        self::assertSame([32, 64, 128, 256, 400, 640, 750, 800], $widths, 'the width and the max width are candidates, wider configured widths are not');
+    }
+
+    public function testGetWidthsIgnoresTheMaxWidthOfAFixedImage(): void
+    {
+        self::assertSame([400, 800], $this->generator->getWidths(sizes: null, width: 400, maxWidth: 800));
+    }
+
     public function testGetWidthsFallbackWhenNoSizesNoWidth(): void
     {
         $widths = $this->generator->getWidths(sizes: null, width: null);

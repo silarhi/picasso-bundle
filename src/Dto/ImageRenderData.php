@@ -30,6 +30,8 @@ final readonly class ImageRenderData implements JsonSerializable
      * @param string|null                $loader      Resolved loader name (null when unoptimized)
      * @param string|null                $transformer Resolved transformer name (null when unoptimized)
      * @param string|null                $placeholder Resolved placeholder name (null when disabled or none configured)
+     * @param string|null                $layout      Layout of the image (fixed, constrained, full-width), null for none
+     * @param string|null                $layoutStyle Inline style of the <img> the layout derives (width, height…)
      */
     public function __construct(
         public ?string $fallbackSrc,
@@ -46,6 +48,8 @@ final readonly class ImageRenderData implements JsonSerializable
         public ?string $loader = null,
         public ?string $transformer = null,
         public ?string $placeholder = null,
+        public ?string $layout = null,
+        public ?string $layoutStyle = null,
     ) {
     }
 
@@ -64,7 +68,9 @@ final readonly class ImageRenderData implements JsonSerializable
      *     attributes: array<string, scalar|null>,
      *     loader: string|null,
      *     transformer: string|null,
-     *     placeholder: string|null
+     *     placeholder: string|null,
+     *     layout: string|null,
+     *     layoutStyle: string|null
      * }
      */
     public function jsonSerialize(): array
@@ -94,6 +100,8 @@ final readonly class ImageRenderData implements JsonSerializable
             'loader' => $this->loader,
             'transformer' => $this->transformer,
             'placeholder' => $this->placeholder,
+            'layout' => $this->layout,
+            'layoutStyle' => $this->layoutStyle,
         ];
     }
 }

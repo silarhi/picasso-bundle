@@ -39,12 +39,13 @@ use Symfony\Component\Config\FileLocator;
  *     formats: list<string>,
  *     default_quality: int,
  *     default_fit: string,
+ *     default_layout: string|null,
  *     placeholders: array<string, PlaceholderConfig>,
  *     loaders: array<string, LoaderConfig>,
  *     transformers: array<string, TransformerConfig>,
  *     cache_control: CacheControlConfig,
  *     placeholder_onload: bool,
- *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>}>,
+ *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, layout: string|null, formats: list<string>}>,
  * }
  */
 class ConfigurationTest extends TestCase
@@ -108,6 +109,7 @@ class ConfigurationTest extends TestCase
             'loader' => null,
             'transformer' => null,
             'modifiers' => ['flip' => 'h', 'sharp' => 10],
+            'layout' => null,
             'formats' => [],
         ], $config['presets']['card']);
         self::assertTrue($config['placeholder_onload']);
@@ -134,6 +136,20 @@ class ConfigurationTest extends TestCase
         $this->expectExceptionMessageMatches('/Invalid format.*bmp/');
 
         $this->processConfig(['presets' => ['logo' => ['formats' => ['bmp']]]]);
+    }
+
+    public function testDefaultLayout(): void
+    {
+        self::assertNull($this->processConfig([])['default_layout']);
+        self::assertSame('constrained', $this->processConfig(['default_layout' => 'constrained'])['default_layout']);
+    }
+
+    public function testUnknownLayoutFails(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/"fluid" is not allowed/');
+
+        $this->processConfig(['presets' => ['banner' => ['layout' => 'fluid']]]);
     }
 
     public function testPresetModifiersMustBeIntegersOrStrings(): void

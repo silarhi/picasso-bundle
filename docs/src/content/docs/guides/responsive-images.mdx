@@ -67,6 +67,33 @@ Writing `sizes`:
 - An approximation is fine. Too large wastes bytes, too small blurs the image.
 - In a grid of three columns: `(max-width: 768px) 100vw, 33vw`.
 
+## Layouts
+
+Most images fall into three layouts. Name the layout instead of writing `sizes`, and Picasso derives it from the width, together with an inline style that lets the image shrink without distorting:
+
+| `layout`      | For                                                 | `sizes`                           | Candidates                         | Style of the `<img>`                          |
+| ------------- | --------------------------------------------------- | --------------------------------- | ---------------------------------- | --------------------------------------------- |
+| `fixed`       | Avatars, logos, icons: always the same size         | none                              | 1x and 2x                          | `width:Wpx;height:Hpx;object-fit:…`           |
+| `constrained` | Content images: never wider than `width`, shrinking with their container | `(min-width: Wpx) Wpx, 100vw` | the configured widths up to 2 × `width` | `max-width:Wpx;width:100%;height:auto` |
+| `full-width`  | Banners spanning the viewport                       | `100vw`                           | every configured width             | `width:100%;height:auto`                      |
+
+```twig
+<twig:Picasso:Image src="article.jpg" width="800" height="450" layout="constrained" alt="…" />
+```
+
+```html
+<img … srcset="…?w=16… 16w, …, …?w=800… 800w, …?w=828… 828w, …?w=1080… 1080w, …?w=1200… 1200w, …?w=1600… 1600w"
+     sizes="(min-width: 800px) 800px, 100vw" width="800" height="450"
+     style="max-width:800px;width:100%;height:auto;">
+```
+
+`height:auto` keeps the ratio of the `width` and `height` attributes when the width shrinks, so the space stays reserved before the image loads, art-directed sources included. `object-fit` follows the [fit](/guides/fit-modes/): `contain` for `contain` and `max`, `cover` otherwise.
+
+- A `sizes` given explicitly wins: a constrained image in a three-column grid still needs `sizes="(min-width: 1024px) 33vw, 100vw"`.
+- A `style` attribute is written after the layout's, so its declarations win.
+- `default_layout` applies one to every image that sets none, and presets take a `layout` too. Without any, nothing changes: no style, and `sizes` stays yours to write.
+- Art-directed sources derive their `sizes` from their own width.
+
 ## Formats
 
 Each format of [`formats`](/reference/configuration/#formats) but the last becomes a `<source>`, tried in order, and the last one is the `<img>` fallback. The default `[avif, webp, jpg]` serves AVIF to browsers that support it, WebP to the others, and JPEG to the rest.

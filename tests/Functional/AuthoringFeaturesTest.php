@@ -79,7 +79,7 @@ class AuthoringFeaturesTest extends KernelTestCase
     public function testUnknownPresetFails(): void
     {
         $this->expectException(PresetNotFoundException::class);
-        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote", "logo".');
+        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote", "logo", "banner".');
 
         $this->helper()->imageUrl('photo.jpg', preset: 'nope');
     }
@@ -218,6 +218,59 @@ class AuthoringFeaturesTest extends KernelTestCase
         $this->expectExceptionMessage($message);
 
         $this->helper()->imageData(src: 'photo.jpg', formats: $formats); // @phpstan-ignore argument.type
+    }
+
+    // --- Layouts ---
+
+    public function testConstrainedLayout(): void
+    {
+        $html = $this->render('<twig:Picasso:Image src="photo.jpg" width="40" layout="constrained" placeholder="{{ false }}" style="border:0" alt="Photo" />');
+
+        self::assertStringContainsString('sizes="(min-width: 40px) 40px, 100vw"', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="[^"]+"\s+srcset="[^"]+\?w=40&amp;[^"]+ 40w, [^"]+\?w=48&amp;[^"]+ 48w, [^"]+\?w=80&amp;[^"]+ 80w"#', $html, 'candidates stop at twice the width');
+        self::assertStringContainsString('style="max-width:40px;width:100%;height:auto;border:0"', $html, 'the style attribute comes last, so it wins');
+    }
+
+    public function testFullWidthLayoutFromAPreset(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'banner');
+
+        self::assertSame('full-width', $data->layout);
+        self::assertSame('100vw', $data->sizes);
+        self::assertSame('width:100%;height:auto;', $data->layoutStyle);
+        self::assertStringContainsString(' 100w', (string) $data->fallbackSrcset, 'every configured width, capped to the source');
+    }
+
+    public function testFixedLayout(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, height=40, fit='contain', layout='fixed', placeholder=false, attributes={alt: 'Photo'}) }}");
+
+        self::assertStringNotContainsString('sizes=', $html);
+        self::assertStringContainsString(' 1x, ', $html);
+        self::assertStringContainsString('style="width:40px;height:40px;object-fit:contain;"', $html);
+    }
+
+    public function testExplicitSizesWinOverTheLayout(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, sizes: '50vw', layout: 'constrained');
+
+        self::assertSame('50vw', $data->sizes);
+    }
+
+    public function testArtDirectedSourcesGetTheSizesOfTheirWidth(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, artDirection: ['(max-width: 640px)' => ['width' => 20]], layout: 'constrained');
+
+        self::assertSame('(min-width: 20px) 20px, 100vw', $data->sources[0]->sizes);
+        self::assertSame('(min-width: 40px) 40px, 100vw', $data->sizes);
+    }
+
+    public function testUnknownLayoutFails(): void
+    {
+        $this->expectException(InvalidTransformationException::class);
+        $this->expectExceptionMessage('Unknown layout "fluid".');
+
+        $this->helper()->imageData(src: 'photo.jpg', layout: 'fluid');
     }
 
     // --- Art direction ---

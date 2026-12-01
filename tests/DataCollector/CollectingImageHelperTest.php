@@ -148,11 +148,11 @@ class CollectingImageHelperTest extends TestCase
         $collector = new PicassoDataCollector();
         $decorator = new CollectingImageHelper($inner, $collector, $this->createPipeline());
 
-        $result = $decorator->imageData(src: 'hero.jpg', width: 1920, height: 1080, route: 'document_image', routeParameters: ['id' => 42], modifiers: ['flip' => 'h'], preset: 'hero', artDirection: ['(max-width: 640px)' => ['width' => 640]], formats: ['png']);
+        $result = $decorator->imageData(src: 'hero.jpg', width: 1920, height: 1080, route: 'document_image', routeParameters: ['id' => 42], modifiers: ['flip' => 'h'], preset: 'hero', artDirection: ['(max-width: 640px)' => ['width' => 640]], formats: ['png'], layout: 'constrained');
 
         self::assertSame($renderData, $result);
-        self::assertSame(['document_image', ['id' => 42]], array_slice($forwarded, -6, 2), 'the route reaches the inner helper');
-        self::assertSame([['flip' => 'h'], 'hero', ['(max-width: 640px)' => ['width' => 640]], ['png']], array_slice($forwarded, -4), 'modifiers, preset, art direction and formats reach the inner helper');
+        self::assertSame(['document_image', ['id' => 42]], array_slice($forwarded, -7, 2), 'the route reaches the inner helper');
+        self::assertSame([['flip' => 'h'], 'hero', ['(max-width: 640px)' => ['width' => 640]], ['png'], 'constrained'], array_slice($forwarded, -5), 'modifiers, preset, art direction, formats and layout reach the inner helper');
 
         $collector->collect(new Request(), new Response());
         $renders = $collector->getRenders();

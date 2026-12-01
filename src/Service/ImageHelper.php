@@ -69,6 +69,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         private ?Stopwatch $stopwatch = null,
         private ?ImagePreloader $preloader = null,
         private PresetRegistry $presetRegistry = new PresetRegistry(),
+        private ?string $defaultLayout = null,
     ) {
     }
 
@@ -129,6 +130,7 @@ final readonly class ImageHelper implements ImageHelperInterface
      * @param string|null                         $preset          Named preset filling the options not given
      * @param array<string, array<string, mixed>> $artDirection    Art-directed sources by media query
      * @param list<string>|null                   $formats         Output formats replacing the configured ones
+     * @param string|null                         $layout          "fixed", "constrained" or "full-width"
      */
     public function imageData(
         ?string $src = null,
@@ -156,6 +158,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?string $preset = null,
         array $artDirection = [],
         ?array $formats = null,
+        ?string $layout = null,
     ): ImageRenderData {
         $presetOptions = $this->preset($preset);
         $formats = $this->resolveFormats($formats, $presetOptions);
@@ -169,7 +172,9 @@ final readonly class ImageHelper implements ImageHelperInterface
             $fit ??= $presetOptions->fit;
             $placeholder ??= $presetOptions->placeholder;
             $modifiers = [...$presetOptions->modifiers, ...$modifiers];
+            $layout ??= $presetOptions->layout;
         }
+        $layout = ImageLayout::check($layout ?? $this->defaultLayout);
 
         $loading ??= $priority ? 'eager' : 'lazy';
         $fetchPriority ??= $priority ? 'high' : null;
@@ -187,6 +192,8 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sizes: $sizes,
                 unoptimized: true,
                 attributes: $attributes,
+                layout: $layout,
+                layoutStyle: ImageLayout::style($layout, $width, $height, $fit ?? $this->defaultFit),
             ));
         }
 
@@ -203,10 +210,12 @@ final readonly class ImageHelper implements ImageHelperInterface
         );
         $requestedWidth = $width;
         $requestedHeight = $height;
+        $requestedSizes = $sizes;
 
         [$width, $height, $resolvedSourceWidth, $resolvedSourceHeight] = $this->resolveDimensions(
             $image, $loaderName, $width, $height, $sourceWidth, $sourceHeight, $effectiveResolveMetadata,
         );
+        $sizes ??= ImageLayout::sizes($layout, $width);
 
         $transformerName = $this->pipeline->resolveTransformerName($transformer, $loaderName);
         $imageTransformer = $this->transformerRegistry->get($transformerName);
@@ -226,6 +235,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         [$sources, $fallbackSrc, $fallbackSrcset] = $this->generateSources(
             $imageTransformer, $image, $transformerContext, $formats,
             $resolvedSourceWidth, $resolvedSourceHeight, $width, $height, $sizes, $quality, $fit, $modifiers,
+            ImageLayout::maxCandidateWidth($layout, $width),
         );
 
         $artDirectedSources = [];
@@ -234,7 +244,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 $media, $entry, $imageTransformer, $loader, $loaderName, $transformerName,
                 $route, $routeParameters, $effectiveResolveMetadata,
                 $src, $context, $image, $transformerContext, $resolvedSourceWidth, $resolvedSourceHeight,
-                $requestedWidth, $requestedHeight, $sizes, $quality, $fit, $modifiers, $formats,
+                $requestedWidth, $requestedHeight, $requestedSizes, $quality, $fit, $modifiers, $formats, $layout,
             );
         }
         if ([] !== $artDirectedSources) {
@@ -256,6 +266,8 @@ final readonly class ImageHelper implements ImageHelperInterface
             loader: $servingLoader,
             transformer: $transformerName,
             placeholder: $placeholderName,
+            layout: $layout,
+            layoutStyle: ImageLayout::style($layout, $width, $height, $fit ?? $this->defaultFit),
         ));
     }
 
@@ -449,6 +461,7 @@ final readonly class ImageHelper implements ImageHelperInterface
      * @param TransformerContext          $transformerContext
      * @param array<string, int|string>   $modifiers
      * @param non-empty-list<string|null> $formats
+     * @param string|null                 $layout             Layout of the image, deriving the sizes the entry and the image omit
      *
      * @return list<ImageSource>
      *
@@ -477,6 +490,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?string $fit,
         array $modifiers,
         array $formats,
+        ?string $layout,
     ): array {
         $unknown = array_diff(array_keys($entry), self::ART_DIRECTION_KEYS);
         if ([] !== $unknown) {
@@ -516,6 +530,8 @@ final readonly class ImageHelper implements ImageHelperInterface
             );
         }
 
+        $sizes ??= ImageLayout::sizes($layout, $entryWidth);
+        $maxWidth = ImageLayout::maxCandidateWidth($layout, $entryWidth);
         $hasDimensions = null !== $entryWidth && null !== $entryHeight;
         $sources = [];
         foreach ($formats as $format) {
@@ -532,6 +548,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sourceWidth: $sourceWidth,
                 sourceHeight: $sourceHeight,
                 modifiers: $modifiers,
+                maxWidth: $maxWidth,
             );
 
             $sources[] = new ImageSource(
@@ -748,6 +765,7 @@ final readonly class ImageHelper implements ImageHelperInterface
      * @param non-empty-list<string|null> $formats            Formats of the sources, the last one is the <img>'s; null
      *                                                        leaves it to the transformer
      * @param array<string, int|string>   $modifiers
+     * @param int|null                    $maxWidth           Widest candidate the layout asks for
      *
      * @return array{0: ImageSource[], 1: string|null, 2: string|null} [sources, fallbackSrc, fallbackSrcset]
      */
@@ -764,6 +782,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?int $quality,
         ?string $fit,
         array $modifiers,
+        ?int $maxWidth,
     ): array {
         $quality ??= $this->defaultQuality;
         $fit ??= $this->defaultFit;
@@ -787,6 +806,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sourceWidth: $sourceWidth,
                 sourceHeight: $sourceHeight,
                 modifiers: $modifiers,
+                maxWidth: $maxWidth,
             );
 
             $srcsetString = $this->srcsetGenerator->buildSrcsetString($entries);

@@ -40,6 +40,7 @@ picasso:
     # --- Image quality & fit ---
     default_quality: 75 # 1–100
     default_fit: contain # contain | cover | crop | fill
+    default_layout: ~ # fixed | constrained | full-width: sizes, srcset and style derived from the width
 
     # --- Metadata resolution ---
     resolve_metadata: false # Whether to auto-detect image dimensions from source (default: false)
@@ -72,6 +73,7 @@ picasso:
         #     transformer: ~
         #     modifiers: { sharp: 10 }
         #     formats: ~         # e.g. [webp, png]: replaces the global formats
+        #     layout: ~          # fixed | constrained | full-width
 
     # --- Web profiler data collector (dev only) ---
     collector: false # set to true to record image renders / URL generations in the Symfony toolbar
@@ -215,6 +217,10 @@ Controls how images are resized within the target dimensions:
 
 See them rendered side by side in [Fit modes](/guides/fit-modes/), which also covers keeping a [focal point](/guides/fit-modes/#choosing-what-to-keep) (`crop-30-20`).
 
+### `default_layout`
+
+The [layout](/guides/responsive-images/#layouts) of images that set none (component prop, function argument or preset): `fixed`, `constrained` or `full-width`. It derives the `sizes` attribute, the widest srcset candidate and an inline style from the width. Default `null`: no layout, `sizes` is yours to write.
+
 ### `resolve_metadata`
 
 Controls whether the bundle reads image streams to auto-detect dimensions (width/height).
@@ -250,7 +256,7 @@ Whether a loaded image removes its placeholder with an inline `onload` handler.
 
 ### `presets`
 
-Named sets of rendering options (`width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `loader`, `transformer`, `modifiers`, `formats`), applied with the `preset` option of the component, the Twig functions and `ImageHelperInterface`. Options given explicitly win. See [Presets](/guides/presets/).
+Named sets of rendering options (`width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `loader`, `transformer`, `modifiers`, `formats`, `layout`), applied with the `preset` option of the component, the Twig functions and `ImageHelperInterface`. Options given explicitly win. See [Presets](/guides/presets/).
 
 ### `collector`
 

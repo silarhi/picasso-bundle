@@ -54,6 +54,7 @@ Then name the preset where the image is rendered:
 | `transformer` | Transformer name                                                |
 | `modifiers`   | [Modifiers](/guides/modifiers/), e.g. `{ sharp: 10 }`           |
 | `formats`     | [Output formats](/guides/responsive-images/#formats), e.g. `[webp, png]` |
+| `layout`      | [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
 
 `picasso_image_url()` and `imageUrl()` ignore `sizes`, `placeholder` and `formats`, which only apply to a `<picture>` (or an `image-set()`, for `formats`): give `imageUrl()` its one `format`.
 
