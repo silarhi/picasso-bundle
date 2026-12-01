@@ -93,6 +93,18 @@ class ImageComponent
      */
     public array $artDirection = [];
 
+    /**
+     * @var list<string>|null Output formats, in order of preference, replacing the configured ones (e.g. ['webp', 'png'] for
+     *                        a transparent logo): the last one is the <img>'s
+     */
+    public ?array $formats = null;
+
+    /**
+     * 'fixed', 'constrained' (never wider than its width, shrinks with its container) or 'full-width': derives the sizes
+     * attribute, the widest srcset candidate and the inline style of the <img>. Null defaults to the config value.
+     */
+    public ?string $layout = null;
+
     // --- Computed state (set in PostMount, used by template) ---
 
     /** @internal */
@@ -110,6 +122,9 @@ class ImageComponent
 
     /** @internal */
     public ?string $fallbackSrcset = null;
+
+    /** @internal */
+    public ?string $layoutStyle = null;
 
     public function __construct(
         private readonly ImageHelperInterface $imageHelper,
@@ -143,6 +158,8 @@ class ImageComponent
             modifiers: $this->modifiers,
             preset: $this->preset,
             artDirection: $this->artDirection,
+            formats: $this->formats,
+            layout: $this->layout,
         );
 
         $this->placeholderUri = $data->placeholderUri;
@@ -154,5 +171,7 @@ class ImageComponent
         $this->sizes = $data->sizes;
         $this->loading = $data->loading;
         $this->fetchPriority = $data->fetchPriority;
+        $this->layout = $data->layout;
+        $this->layoutStyle = $data->layoutStyle;
     }
 }

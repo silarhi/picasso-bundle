@@ -28,6 +28,7 @@ use Silarhi\PicassoBundle\Controller\LegacyUrlController;
 use Silarhi\PicassoBundle\DataCollector\CollectingImageHelper;
 use Silarhi\PicassoBundle\DataCollector\CollectingMetadataGuesser;
 use Silarhi\PicassoBundle\DataCollector\PicassoDataCollector;
+use Silarhi\PicassoBundle\DependencyInjection\PresetModifiersPass;
 use Silarhi\PicassoBundle\Dto\Image;
 use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Exception\InvalidConfigurationException;
@@ -50,9 +51,11 @@ use Silarhi\PicassoBundle\Service\TransformerRegistry;
 use Silarhi\PicassoBundle\Service\UrlAliases;
 use Silarhi\PicassoBundle\Source\FlysystemImageSource;
 use Silarhi\PicassoBundle\Tests\Fixtures\HidesFromAutoloadingTrait;
+use Silarhi\PicassoBundle\Tests\Fixtures\StrictTransformer;
 use Silarhi\PicassoBundle\Tests\Functional\Stub\StubAttributePlaceholder;
 use Silarhi\PicassoBundle\Tests\Functional\Stub\StubAttributeTransformer;
 use Silarhi\PicassoBundle\Tests\Functional\Stub\StubConfiguredAttributeLoader;
+use Silarhi\PicassoBundle\Tests\Functional\Stub\StubQueryTransformer;
 use Silarhi\PicassoBundle\Tests\Functional\Stub\StubServicePlaceholder;
 use Silarhi\PicassoBundle\Tests\Functional\Stub\StubServiceTransformer;
 use Silarhi\PicassoBundle\Transformer\DeferredCacheWriter;
@@ -1526,6 +1529,109 @@ class BundleWiringTest extends TestCase
         $this->expectExceptionMessage('Placeholder "hash" of type "blurhash" requires the "imagine/imagine" package. Install it with: composer require imagine/imagine');
 
         $this->loadExtension(['placeholders' => ['hash' => ['type' => 'blurhash']]]);
+    }
+
+    public function testImgixAutoFormatIsWired(): void
+    {
+        $container = $this->loadExtension(['transformers' => ['imgix' => ['base_url' => 'https://example.imgix.net', 'auto_format' => true]]]);
+
+        self::assertTrue($container->getDefinition('picasso.transformer.imgix')->getArgument('$autoFormat'));
+    }
+
+    public function testAutoFormatIsOnlySupportedByImgix(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Transformer "glide": the "auto_format" option is only supported by imgix transformers.');
+
+        $this->loadExtension(['transformers' => ['glide' => ['sign_key' => self::SIGN_KEY, 'auto_format' => true]]]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function providePresetsWithInvalidModifiers(): iterable
+    {
+        $glide = ['glide' => ['sign_key' => self::SIGN_KEY]];
+
+        yield 'unknown Glide modifier' => [
+            ['transformers' => $glide, 'presets' => ['card' => ['modifiers' => ['sharpen' => 10]]]],
+            'Preset "card" renders with the "glide" transformer: Unknown Glide modifier "sharpen".',
+        ];
+        yield 'watermark without watermarks' => [
+            ['transformers' => $glide, 'presets' => ['card' => ['modifiers' => ['mark' => 'logo.png']]]],
+            'Preset "card" renders with the "glide" transformer: The "mark" modifier needs watermarks',
+        ];
+        yield 'value a public-cache filename cannot hold' => [
+            ['transformers' => ['glide' => ['sign_key' => self::SIGN_KEY, 'public_cache' => true]], 'presets' => ['card' => ['modifiers' => ['bg' => 'rgba(0,0,0,0.5)']]]],
+            'Preset "card" renders with the "glide" transformer: The "bg" modifier value "rgba(0,0,0,0.5)" cannot be stored in a public-cache filename',
+        ];
+        yield 'Imgix without equivalent' => [
+            ['transformers' => ['imgix' => ['base_url' => 'https://example.imgix.net']], 'presets' => ['card' => ['modifiers' => ['gam' => 2]]]],
+            'Preset "card" renders with the "imgix" transformer: The "gam" modifier has no Imgix equivalent',
+        ];
+        yield 'transformer of the preset' => [
+            ['transformers' => [...$glide, 'imgix' => ['base_url' => 'https://example.imgix.net']], 'default_transformer' => 'glide', 'presets' => ['card' => ['transformer' => 'imgix', 'modifiers' => ['gam' => 2]]]],
+            'Preset "card" renders with the "imgix" transformer',
+        ];
+        yield 'default transformer of the loader of the preset' => [
+            [
+                'transformers' => [...$glide, 'imgix' => ['base_url' => 'https://example.imgix.net']],
+                'default_transformer' => 'glide',
+                'loaders' => ['cdn' => ['type' => 'filesystem', 'path' => '/srv', 'default_transformer' => 'imgix']],
+                'presets' => ['card' => ['loader' => 'cdn', 'modifiers' => ['gam' => 2]]],
+            ],
+            'Preset "card" renders with the "imgix" transformer',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('providePresetsWithInvalidModifiers')]
+    public function testPresetModifiersAreCheckedAgainstTheirTransformer(array $config, string $message): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($message);
+
+        (new PresetModifiersPass())->process($this->loadExtension($config));
+    }
+
+    public function testPresetModifiersAreCheckedByCustomTransformers(): void
+    {
+        $container = $this->loadExtension([
+            'transformers' => ['strict' => ['type' => 'service', 'service' => 'app.strict_transformer']],
+            'presets' => ['card' => ['modifiers' => ['sharp' => 10, 'flip' => 'h']]],
+        ]);
+        $container->register('app.strict_transformer', StrictTransformer::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Preset "card" renders with the "strict" transformer: Unknown modifier "flip".');
+
+        (new PresetModifiersPass())->process($container);
+    }
+
+    public function testPresetModifiersValidForTheirTransformerAreAccepted(): void
+    {
+        $container = $this->loadExtension([
+            'transformers' => [
+                'glide' => ['sign_key' => self::SIGN_KEY, 'watermarks' => '/srv/watermarks'],
+                'imgix' => ['base_url' => 'https://example.imgix.net'],
+                // Not a ModifierAwareTransformerInterface: its own url() checks the modifiers
+                'custom' => ['type' => 'service', 'service' => 'app.transformer'],
+            ],
+            'default_transformer' => 'glide',
+            'presets' => [
+                'glide' => ['modifiers' => ['gam' => 2, 'mark' => 'logo.png']],
+                'imgix' => ['transformer' => 'imgix', 'modifiers' => ['sharp' => 10, 'auto' => 'compress']],
+                'custom' => ['transformer' => 'custom', 'modifiers' => ['anything' => 1]],
+            ],
+        ]);
+        $container->register('app.transformer', StubQueryTransformer::class);
+        (new PresetModifiersPass())->process($container);
+
+        $presets = $container->getDefinition('picasso.preset_registry')->getArgument(0);
+        self::assertIsArray($presets);
+        self::assertCount(3, $presets);
     }
 
     #[RunInSeparateProcess]

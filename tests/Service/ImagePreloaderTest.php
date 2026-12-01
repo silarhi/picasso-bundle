@@ -45,6 +45,18 @@ class ImagePreloaderTest extends TestCase
         ], $link->getAttributes());
     }
 
+    public function testASourceWithoutTypeIsPreloadedWithoutType(): void
+    {
+        $request = new Request();
+        $this->preloader($request)->preload($this->renderData([
+            new ImageSource(null, '/a-640 640w', media: '(max-width: 640px)'),
+        ]));
+
+        $links = $this->links($request);
+        self::assertArrayNotHasKey('type', $links[0]->getAttributes(), 'the service picks the format, browsers decode it');
+        self::assertSame('(max-width: 640px)', $links[0]->getAttributes()['media']);
+    }
+
     public function testPreloadsEachArtDirectedMediaQuery(): void
     {
         $request = new Request();

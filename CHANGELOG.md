@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - Unreleased
+
+### Added
+
+- Layouts: `layout="constrained"` (never wider than its width, shrinking with its container), `full-width` or `fixed` derives the `sizes` attribute, the widest srcset candidate (twice the width of a constrained image) and an inline style (`max-width:800px;width:100%;height:auto`…) from the width, so most images need no `sizes` of their own. On the component, `picasso_image()`, `ImageHelperInterface::imageData()` and presets, or for every image with the new `default_layout` option; a `sizes` or `style` given explicitly wins. `ImageRenderData` has `layout` and `layoutStyle` ([Layouts](https://picasso-bundle.silarhi.dev/guides/responsive-images/#layouts)).
+
+- `formats` (component, `picasso_image()`, `picasso_image_set()`, `ImageHelperInterface::imageData()` and `imageSet()`, presets) replaces the configured output formats for one image, in the same order of preference, e.g. `formats="{{ ['webp', 'png'] }}"` so a transparent logo does not fall back to a JPEG. One format renders a plain `<img>`. Art-directed sources take the formats of the image; an unknown format throws an `InvalidTransformationException` ([Formats](https://picasso-bundle.silarhi.dev/guides/responsive-images/#formats)).
+
+- Documentation: [Protecting image URLs](https://picasso-bundle.silarhi.dev/guides/protecting-urls/), what keeps strangers from making your server or CDN render images on demand, per transformer, and [Replacing an original](https://picasso-bundle.silarhi.dev/guides/cache-purge/#replacing-an-original), why a new path per version of an image beats purging.
+
+- Imgix format negotiation: with the new `auto_format` option, Imgix picks the output format from the browser (`auto=format`), and images get a plain `<img>` with one srcset instead of a `<source>` per configured format. Images with formats of their own keep them. Custom transformers opt in with the new `FormatNegotiatingTransformerInterface` ([Format negotiation](https://picasso-bundle.silarhi.dev/transformers/imgix/#format-negotiation)).
+
+### Changed
+
+- `ImageSource::$type` (and `type` in the JSON of `ImageRenderData`) is `null` for the art-directed sources of a format-negotiating transformer, which carry no `type`. `SrcsetGenerator::generateSrcset()` and `getFallbackUrl()` accept a `null` format: subclasses overriding them must widen their `$format` parameter.
+- `ImageHelperInterface::imageData()` takes two more optional parameters, `formats` and `layout`, and `imageSet()` one, `formats`. Custom implementations of the interface (e.g. decorators) must add them. `SrcsetGenerator::generateSrcset()` and `getWidths()` take an optional `maxWidth`.
+- The modifiers of a preset are checked when the container is compiled, against the transformer the preset renders with when a template names neither a loader nor a transformer: a modifier it cannot apply (`sharpen` for Glide, `mark` without Glide `watermarks`, `gam` with Imgix…) now fails the container build instead of the first page rendering the preset ([Presets](https://picasso-bundle.silarhi.dev/guides/presets/#checked-when-the-container-is-compiled)). Custom transformers join in by implementing the new `ModifierAwareTransformerInterface` ([Checking modifiers](https://picasso-bundle.silarhi.dev/transformers/custom/#checking-modifiers)).
+
 ## [2.9.1] - 2026-11-30
 
 ### Fixed
@@ -284,6 +302,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[2.10.0]: https://github.com/silarhi/picasso-bundle/compare/v2.9.1...HEAD
 [2.9.1]: https://github.com/silarhi/picasso-bundle/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/silarhi/picasso-bundle/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/silarhi/picasso-bundle/compare/v2.7.0...v2.8.0

@@ -36,6 +36,7 @@ use Silarhi\PicassoBundle\Controller\LegacyUrlController;
 use Silarhi\PicassoBundle\DataCollector\CollectingImageHelper;
 use Silarhi\PicassoBundle\DataCollector\CollectingMetadataGuesser;
 use Silarhi\PicassoBundle\DataCollector\PicassoDataCollector;
+use Silarhi\PicassoBundle\DependencyInjection\PresetModifiersPass;
 use Silarhi\PicassoBundle\DependencyInjection\UrlAliasPass;
 use Silarhi\PicassoBundle\DependencyInjection\VichLoaderPass;
 use Silarhi\PicassoBundle\Dto\ImagePreset;
@@ -53,6 +54,7 @@ use Silarhi\PicassoBundle\Placeholder\PlaceholderInterface;
 use Silarhi\PicassoBundle\Placeholder\TransformerPlaceholder;
 use Silarhi\PicassoBundle\Service\ImageHelper;
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
+use Silarhi\PicassoBundle\Service\ImageLayout;
 use Silarhi\PicassoBundle\Service\ImagePipeline;
 use Silarhi\PicassoBundle\Service\ImagePreloader;
 use Silarhi\PicassoBundle\Service\ImageServer;
@@ -99,7 +101,7 @@ use Vich\UploaderBundle\Storage\StorageInterface as VichStorageInterface;
 
 final class PicassoBundle extends AbstractBundle
 {
-    private const ALLOWED_FORMATS = ['avif', 'webp', 'jpg', 'jpeg', 'pjpg', 'png', 'gif'];
+    private const ALLOWED_FORMATS = ImageHelper::FORMATS;
 
     public function build(ContainerBuilder $container): void
     {
@@ -191,6 +193,9 @@ final class PicassoBundle extends AbstractBundle
                 $definition->replaceArgument(4, $privateLoaders);
             }
         });
+
+        // After the loader defaults above: a preset may render with its loader's default_transformer
+        $container->addCompilerPass(new PresetModifiersPass());
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -234,6 +239,11 @@ final class PicassoBundle extends AbstractBundle
                 ->scalarNode('default_fit')
                     ->defaultValue('contain')
                     ->info('Default fit mode (contain, cover, crop, fill).')
+                ->end()
+                ->enumNode('default_layout')
+                    ->values([null, ...ImageLayout::LAYOUTS])
+                    ->defaultNull()
+                    ->info('Layout of images that set none: "fixed", "constrained" (never wider than its width, shrinks with its container) or "full-width". Derives the sizes attribute, the widest srcset candidate and an inline style. Null renders neither.')
                 ->end()
                 ->scalarNode('cache')
                     ->defaultTrue()
@@ -375,6 +385,20 @@ final class PicassoBundle extends AbstractBundle
                                     ->end()
                                 ->end()
                             ->end()
+                            ->enumNode('layout')
+                                ->values([null, ...ImageLayout::LAYOUTS])
+                                ->defaultNull()
+                                ->info('Layout: fixed, constrained or full-width.')
+                            ->end()
+                            ->arrayNode('formats')
+                                ->info('Output formats replacing the global "formats" (e.g. [webp, png] for transparent logos): the last one is the <img>\'s.')
+                                ->scalarPrototype()
+                                    ->validate()
+                                        ->ifNotInArray($allowedFormats)
+                                        ->thenInvalid('Invalid format "%s". Allowed: ' . implode(', ', $allowedFormats))
+                                    ->end()
+                                ->end()
+                            ->end()
                         ->end()
                     ->end()
                 ->end()
@@ -498,6 +522,10 @@ final class PicassoBundle extends AbstractBundle
                             ->scalarNode('http_client')->defaultNull()->info('PSR-18 HTTP client service ID for imgix purge.')->end()
                             ->scalarNode('request_factory')->defaultNull()->info('PSR-17 request factory service ID for imgix purge.')->end()
                             ->scalarNode('stream_factory')->defaultNull()->info('PSR-17 stream factory service ID for imgix purge.')->end()
+                            ->booleanNode('auto_format')
+                                ->defaultFalse()
+                                ->info('Imgix: let Imgix pick the output format from the browser (auto=format), so images get a plain <img> instead of a <source> per configured format. Images with formats of their own keep them.')
+                            ->end()
                             ->scalarNode('service')->defaultNull()->info('Service ID for custom transformers (type: service).')->end()
                             ->scalarNode('url_alias')
                                 ->defaultNull()
@@ -561,10 +589,11 @@ final class PicassoBundle extends AbstractBundle
          *     formats: list<string>,
          *     default_quality: int|null,
          *     default_fit: string,
-         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>}>,
+         *     default_layout: string|null,
+         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>, layout: string|null}>,
          *     placeholders: array<string, array{enabled: bool, type: string|null, size: int, blur: int|null, quality: int|null, fit: string|null, format: string|null, components_x: int, components_y: int, driver: string, service: string|null}>,
          *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
-         *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
+         *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, auto_format: bool, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
          * } $config
          */
         $services = $container->services();
@@ -783,6 +812,9 @@ final class PicassoBundle extends AbstractBundle
             if (null === $type) {
                 throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s" must specify a "type" (glide, imgix, or service).', $name));
             }
+            if ($transformerConfig['auto_format'] && 'imgix' !== $type) {
+                throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s": the "auto_format" option is only supported by imgix transformers.', $name));
+            }
 
             $tag = ['key' => $name];
             if (null !== $transformerConfig['url_alias']) {
@@ -807,6 +839,10 @@ final class PicassoBundle extends AbstractBundle
                     if ([] === $signKeys || in_array(null, $signKeys, true) || in_array('', $signKeys, true)) {
                         throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s" needs a "sign_key": Glide image URLs are signed with it, and anyone could forge them without one. Generate one with "php -r \'echo bin2hex(random_bytes(32)), PHP_EOL;\'", store it in an environment variable and set "sign_key: \'%%env(PICASSO_SIGN_KEY)%%\'".', $name));
                     }
+
+                    // Read by PresetModifiersPass, which checks preset modifiers without building the transformer
+                    $tag['watermarks'] = null !== $transformerConfig['watermarks'] && '' !== $transformerConfig['watermarks'];
+                    $tag['public_cache'] = $transformerConfig['public_cache']['enabled'];
 
                     $services->set('picasso.transformer.' . $name, GlideTransformer::class)
                         ->args([
@@ -859,9 +895,12 @@ final class PicassoBundle extends AbstractBundle
                         $imgixArgs[] = service($transformerConfig['stream_factory'] ?? $httpClientService);
                     }
 
-                    $services->set('picasso.transformer.' . $name, ImgixTransformer::class)
+                    $imgix = $services->set('picasso.transformer.' . $name, ImgixTransformer::class)
                         ->args($imgixArgs)
                         ->tag('picasso.transformer', $tag);
+                    if ($transformerConfig['auto_format']) {
+                        $imgix->arg('$autoFormat', true);
+                    }
                     break;
 
                 case 'service':
@@ -1035,15 +1074,17 @@ final class PicassoBundle extends AbstractBundle
         $presets = [];
         foreach ($config['presets'] as $name => $preset) {
             $presets[$name] = inline_service(ImagePreset::class)->args([
-                $preset['width'],
-                $preset['height'],
-                $preset['sizes'],
-                $preset['quality'],
-                $preset['fit'],
-                $preset['placeholder'],
-                $preset['loader'],
-                $preset['transformer'],
-                $preset['modifiers'],
+                '$width' => $preset['width'],
+                '$height' => $preset['height'],
+                '$sizes' => $preset['sizes'],
+                '$quality' => $preset['quality'],
+                '$fit' => $preset['fit'],
+                '$placeholder' => $preset['placeholder'],
+                '$loader' => $preset['loader'],
+                '$transformer' => $preset['transformer'],
+                '$modifiers' => $preset['modifiers'],
+                '$formats' => [] !== $preset['formats'] ? $preset['formats'] : null,
+                '$layout' => $preset['layout'],
             ]);
         }
         $services->set('picasso.preset_registry', PresetRegistry::class)
@@ -1066,6 +1107,7 @@ final class PicassoBundle extends AbstractBundle
                 service('debug.stopwatch')->nullOnInvalid(),
                 $preload ? service('.picasso.image_preloader') : null,
                 service('picasso.preset_registry'),
+                $config['default_layout'],
             ]);
         $services->alias(ImageHelper::class, 'picasso.image_helper');
         $services->alias(ImageHelperInterface::class, 'picasso.image_helper');

@@ -78,7 +78,9 @@ The JSON response contains everything a frontend needs to render a responsive `<
     "attributes": {},
     "loader": "filesystem",
     "transformer": "glide",
-    "placeholder": "blur"
+    "placeholder": "blur",
+    "layout": null,
+    "layoutStyle": null
 }
 ```
 

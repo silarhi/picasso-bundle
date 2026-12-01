@@ -17,6 +17,7 @@ use function assert;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Link\LinkInterface;
+use Silarhi\PicassoBundle\Dto\ImageSource;
 use Silarhi\PicassoBundle\Exception\InvalidTransformationException;
 use Silarhi\PicassoBundle\Exception\PresetNotFoundException;
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
@@ -78,7 +79,7 @@ class AuthoringFeaturesTest extends KernelTestCase
     public function testUnknownPresetFails(): void
     {
         $this->expectException(PresetNotFoundException::class);
-        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote".');
+        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote", "logo", "banner".');
 
         $this->helper()->imageUrl('photo.jpg', preset: 'nope');
     }
@@ -110,6 +111,166 @@ class AuthoringFeaturesTest extends KernelTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/png', $response->headers->get('Content-Type'));
+    }
+
+    // --- Formats ---
+
+    public function testComponentTakesFormats(): void
+    {
+        $html = $this->render('<twig:Picasso:Image src="photo.jpg" width="40" formats="{{ [\'avif\', \'png\'] }}" alt="Logo" />');
+
+        self::assertMatchesRegularExpression('#<source\s+type="image/avif"\s+srcset="[^"]+fm=avif#', $html);
+        self::assertStringNotContainsString('image/webp', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="/image/glide/filesystem/photo\.jpg\?w=40&amp;h=20&amp;fm=png&amp;#', $html);
+    }
+
+    public function testASingleFormatRendersAnImgOnly(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, formats=['png'], attributes={alt: 'Logo'}) }}");
+
+        self::assertStringNotContainsString('<picture>', $html);
+        self::assertStringNotContainsString('<source', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="[^"]+fm=png[^"]*"\s+srcset="[^"]+fm=png#', $html);
+    }
+
+    public function testPresetFormats(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'logo');
+
+        self::assertCount(1, $data->sources);
+        self::assertSame('image/webp', $data->sources[0]->type);
+        self::assertStringContainsString('fm=png', (string) $data->fallbackSrc);
+    }
+
+    public function testExplicitFormatsWinOverThePreset(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'logo', formats: ['gif']);
+
+        self::assertSame([], $data->sources);
+        self::assertStringContainsString('fm=gif', (string) $data->fallbackSrc);
+    }
+
+    public function testArtDirectedSourcesTakeTheFormatsOfTheImage(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, artDirection: ['(max-width: 640px)' => ['width' => 20]], formats: ['avif', 'png']);
+
+        self::assertSame(['image/avif', 'image/png', 'image/avif'], array_map(static fn (ImageSource $source): ?string => $source->type, $data->sources));
+    }
+
+    public function testImageSetTakesFormats(): void
+    {
+        $css = $this->helper()->imageSet(src: 'photo.jpg', width: 40, densities: [1], formats: ['png']);
+
+        self::assertMatchesRegularExpression("#^image-set\\(url\\('[^']+fm=png[^']+'\\) 1x type\\('image/png'\\)\\)$#", $css);
+    }
+
+    public function testANegotiatingTransformerRendersAPlainImg(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, transformer='imgix_auto', attributes={alt: 'Photo'}) }}");
+
+        self::assertStringNotContainsString('<picture>', $html);
+        self::assertStringContainsString('src="https://test.imgix.net/photo.jpg?w=40&amp;h=20&amp;q=75&amp;fit=clip&amp;auto=format"', $html);
+        self::assertStringContainsString('srcset="https://test.imgix.net/photo.jpg?w=40&amp;h=20&amp;q=75&amp;fit=clip&amp;auto=format 1x, ', $html);
+    }
+
+    public function testFormatsOfTheImageWinOverNegotiation(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, transformer: 'imgix_auto', formats: ['webp', 'png']);
+
+        self::assertSame('image/webp', $data->sources[0]->type);
+        self::assertStringContainsString('fm=png', (string) $data->fallbackSrc);
+        self::assertStringNotContainsString('auto=format', (string) $data->fallbackSrc);
+    }
+
+    public function testNegotiatedArtDirectedSourcesHaveNoType(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, transformer='imgix_auto', artDirection={'(max-width: 640px)': {width: 20}}, attributes={alt: 'Photo'}) }}");
+
+        self::assertMatchesRegularExpression('#<source\s+media="\(max-width: 640px\)"\s+srcset="https://test\.imgix\.net/photo\.jpg\?w=20&amp;h=10&amp;q=75&amp;fit=clip&amp;auto=format 1x#', $html);
+        self::assertStringNotContainsString('type=', $html);
+    }
+
+    public function testNegotiatedImageSetHasNoType(): void
+    {
+        $css = $this->helper()->imageSet(src: 'photo.jpg', width: 40, densities: [1, 2], transformer: 'imgix_auto');
+
+        self::assertSame("image-set(url('https://test.imgix.net/photo.jpg?w=40&h=20&q=75&fit=clip&auto=format') 1x, url('https://test.imgix.net/photo.jpg?w=80&h=40&q=75&fit=clip&auto=format') 2x)", $css);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>, string}>
+     */
+    public static function provideInvalidFormats(): iterable
+    {
+        yield 'unknown format' => [['webp', 'bmp'], 'Unknown format "bmp" in "formats". Known formats: "avif", "webp", "jpg", "jpeg", "pjpg", "png", "gif".'];
+        yield 'not a string' => [[42], 'Unknown format int in "formats".'];
+        yield 'empty' => [[], '"formats" must be a non-empty list of formats'];
+        yield 'not a list' => [['a' => 'webp'], '"formats" must be a non-empty list of formats'];
+    }
+
+    /**
+     * @param array<mixed> $formats
+     */
+    #[DataProvider('provideInvalidFormats')]
+    public function testInvalidFormatsFail(array $formats, string $message): void
+    {
+        $this->expectException(InvalidTransformationException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->helper()->imageData(src: 'photo.jpg', formats: $formats); // @phpstan-ignore argument.type
+    }
+
+    // --- Layouts ---
+
+    public function testConstrainedLayout(): void
+    {
+        $html = $this->render('<twig:Picasso:Image src="photo.jpg" width="40" layout="constrained" placeholder="{{ false }}" style="border:0" alt="Photo" />');
+
+        self::assertStringContainsString('sizes="(min-width: 40px) 40px, 100vw"', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="[^"]+"\s+srcset="[^"]+\?w=40&amp;[^"]+ 40w, [^"]+\?w=48&amp;[^"]+ 48w, [^"]+\?w=80&amp;[^"]+ 80w"#', $html, 'candidates stop at twice the width');
+        self::assertStringContainsString('style="max-width:40px;width:100%;height:auto;border:0"', $html, 'the style attribute comes last, so it wins');
+    }
+
+    public function testFullWidthLayoutFromAPreset(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'banner');
+
+        self::assertSame('full-width', $data->layout);
+        self::assertSame('100vw', $data->sizes);
+        self::assertSame('width:100%;height:auto;', $data->layoutStyle);
+        self::assertStringContainsString(' 100w', (string) $data->fallbackSrcset, 'every configured width, capped to the source');
+    }
+
+    public function testFixedLayout(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, height=40, fit='contain', layout='fixed', placeholder=false, attributes={alt: 'Photo'}) }}");
+
+        self::assertStringNotContainsString('sizes=', $html);
+        self::assertStringContainsString(' 1x, ', $html);
+        self::assertStringContainsString('style="width:40px;height:40px;object-fit:contain;"', $html);
+    }
+
+    public function testExplicitSizesWinOverTheLayout(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, sizes: '50vw', layout: 'constrained');
+
+        self::assertSame('50vw', $data->sizes);
+    }
+
+    public function testArtDirectedSourcesGetTheSizesOfTheirWidth(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, artDirection: ['(max-width: 640px)' => ['width' => 20]], layout: 'constrained');
+
+        self::assertSame('(min-width: 20px) 20px, 100vw', $data->sources[0]->sizes);
+        self::assertSame('(min-width: 40px) 40px, 100vw', $data->sizes);
+    }
+
+    public function testUnknownLayoutFails(): void
+    {
+        $this->expectException(InvalidTransformationException::class);
+        $this->expectExceptionMessage('Unknown layout "fluid".');
+
+        $this->helper()->imageData(src: 'photo.jpg', layout: 'fluid');
     }
 
     // --- Art direction ---

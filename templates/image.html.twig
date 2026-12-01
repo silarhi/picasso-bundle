@@ -11,7 +11,8 @@
 #}
 {% set userStyle = attributes.style|default('') %}
 {% set blurStyle = data.placeholderUri ? 'background-size:cover;background-position:center;background-repeat:no-repeat;background-image:url(' ~ data.placeholderUri ~ ');' : '' %}
-{% set fullStyle = blurStyle ~ userStyle %}
+{# The layout style comes before the attribute's, which wins #}
+{% set fullStyle = blurStyle ~ data.layoutStyle|default('') ~ userStyle %}
 {% set extraAttrs = attributes|filter((_, k) => k != 'style') %}
 {# Under a Content-Security-Policy forbidding inline handlers, picasso_placeholder_script() removes the placeholder #}
 {% set placeholderOnload = picasso_placeholder_onload() %}
@@ -36,7 +37,7 @@
                 {% set sourceSizes = source.sizes ?? data.sizes %}
                 <source
                     {% if source.media %}media="{{ source.media }}"{% endif %}
-                    type="{{ source.type }}"
+                    {% if source.type %}type="{{ source.type }}"{% endif %}
                     srcset="{{ source.srcset|picasso_escape_urls }}"
                     {% if sourceSizes %}sizes="{{ sourceSizes }}"{% endif %}
                     {% if source.width and source.height %}width="{{ source.width }}" height="{{ source.height }}"{% endif %}

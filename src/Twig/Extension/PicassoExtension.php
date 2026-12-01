@@ -106,6 +106,8 @@ final class PicassoExtension extends AbstractExtension
      * @param array<string, int|string>           $modifiers       Further manipulations, in Glide's vocabulary
      * @param string|null                         $preset          Named preset filling the options not given
      * @param array<string, array<string, mixed>> $artDirection    Art-directed sources by media query
+     * @param list<string>|null                   $formats         Output formats replacing the configured ones
+     * @param string|null                         $layout          "fixed", "constrained" or "full-width"
      */
     public function renderImage(
         Environment $env,
@@ -133,6 +135,8 @@ final class PicassoExtension extends AbstractExtension
         array $modifiers = [],
         ?string $preset = null,
         array $artDirection = [],
+        ?array $formats = null,
+        ?string $layout = null,
     ): string {
         $data = $this->imageHelper->imageData(
             src: $src,
@@ -159,6 +163,8 @@ final class PicassoExtension extends AbstractExtension
             modifiers: $modifiers,
             preset: $preset,
             artDirection: $artDirection,
+            formats: $formats,
+            layout: $layout,
         );
 
         return $env->render('@Picasso/image.html.twig', [

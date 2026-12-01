@@ -9,6 +9,14 @@ Both built-in transformers support purging cached image variants via the `Purgab
 
 A purge throws a `PurgeException` when the cache can't be cleared: the Glide cache storage fails to delete the variants, or the Imgix API rejects the request. With Glide, purging an image that was never cached is a no-op.
 
+## Replacing an original
+
+A variant's URL only depends on the image path and on the transformation. Replace an original under the same path, and every cache along the way keeps serving the variants of the old one: the Glide cache, a CDN, and browsers, which the [`cache_control`](/reference/routes/#error-responses) defaults let keep an image for a year, as `immutable`.
+
+Prefer a new path for each version of an image, e.g. a hash or a version in the filename (`products/shoe.3f2a1c.jpg`): VichUploader's `SmartUniqueNamer` and `UniqidNamer` already do so. The new path gets new URLs, and the old variants simply stop being requested.
+
+When the path must stay, purge the image as below, purge your CDN, and lower `cache_control.max_age`: a purge never reaches the copies browsers already hold.
+
 ## Glide
 
 Glide cache is purged automatically — no extra configuration needed. In standard mode, `Server::deleteCache()` removes all cached variants. In public cache mode, the bundle deletes the cache directory for the specific transformer/loader/path combination (under `public_cache.prefix` when set). Purging does not reach a CDN in front of the cache: clear its edge caches separately.

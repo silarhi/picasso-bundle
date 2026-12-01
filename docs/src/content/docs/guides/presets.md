@@ -53,8 +53,10 @@ Then name the preset where the image is rendered:
 | `loader`      | Loader name                                                     |
 | `transformer` | Transformer name                                                |
 | `modifiers`   | [Modifiers](/guides/modifiers/), e.g. `{ sharp: 10 }`           |
+| `formats`     | [Output formats](/guides/responsive-images/#formats), e.g. `[webp, png]` |
+| `layout`      | [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
 
-`picasso_image_url()` and `imageUrl()` ignore `sizes` and `placeholder`, which only apply to a `<picture>`.
+`picasso_image_url()` and `imageUrl()` ignore `sizes`, `placeholder` and `formats`, which only apply to a `<picture>` (or an `image-set()`, for `formats`): give `imageUrl()` its one `format`.
 
 ## Overriding a preset
 
@@ -68,6 +70,16 @@ Options given explicitly win over the preset's, and the preset's win over the lo
 Modifiers are merged: the preset's apply, and those given explicitly replace them key by key.
 
 An unknown preset name throws a `PresetNotFoundException` listing the configured ones.
+
+## Checked when the container is compiled
+
+The modifiers of a preset are checked against the transformer it renders with when a template names neither a loader nor a transformer: its own `transformer`, else the `default_transformer` of its loader (or of the default loader), else the global `default_transformer`. A modifier that transformer cannot apply (an unknown Glide modifier, `mark` without Glide `watermarks`, `gam` with Imgix…) fails the container build, rather than the first page using the preset:
+
+```
+Preset "card" renders with the "glide" transformer: Unknown Glide modifier "sharpen". Known modifiers: "or", "flip", …
+```
+
+A template naming another transformer is checked when it renders. The built-in transformers check modifiers this way, and so does a [custom transformer](/transformers/custom/#checking-modifiers) implementing `ModifierAwareTransformerInterface`; the others only check what their `url()` receives.
 
 ## Warming up presets
 

@@ -13,7 +13,11 @@ declare(strict_types=1);
 
 namespace Silarhi\PicassoBundle\Service;
 
+use function array_is_list;
 use function array_key_exists;
+use function count;
+use function get_debug_type;
+use function in_array;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -25,6 +29,7 @@ use Silarhi\PicassoBundle\Dto\ImageRenderData;
 use Silarhi\PicassoBundle\Dto\ImageSource;
 use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Exception\InvalidTransformationException;
+use Silarhi\PicassoBundle\Transformer\FormatNegotiatingTransformerInterface;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 
 use function sprintf;
@@ -36,6 +41,11 @@ use Symfony\Component\Stopwatch\Stopwatch;
  */
 final readonly class ImageHelper implements ImageHelperInterface
 {
+    /**
+     * Output formats images can be rendered in.
+     */
+    public const FORMATS = ['avif', 'webp', 'jpg', 'jpeg', 'pjpg', 'png', 'gif'];
+
     /**
      * Keys an art-direction entry may set; it inherits the others from the image.
      */
@@ -59,6 +69,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         private ?Stopwatch $stopwatch = null,
         private ?ImagePreloader $preloader = null,
         private PresetRegistry $presetRegistry = new PresetRegistry(),
+        private ?string $defaultLayout = null,
     ) {
     }
 
@@ -118,6 +129,8 @@ final readonly class ImageHelper implements ImageHelperInterface
      * @param array<string, int|string>           $modifiers       Further manipulations, in Glide's vocabulary
      * @param string|null                         $preset          Named preset filling the options not given
      * @param array<string, array<string, mixed>> $artDirection    Art-directed sources by media query
+     * @param list<string>|null                   $formats         Output formats replacing the configured ones
+     * @param string|null                         $layout          "fixed", "constrained" or "full-width"
      */
     public function imageData(
         ?string $src = null,
@@ -144,8 +157,11 @@ final readonly class ImageHelper implements ImageHelperInterface
         array $modifiers = [],
         ?string $preset = null,
         array $artDirection = [],
+        ?array $formats = null,
+        ?string $layout = null,
     ): ImageRenderData {
         $presetOptions = $this->preset($preset);
+        $formats = $this->resolveFormats($formats, $presetOptions);
         if ($presetOptions instanceof ImagePreset) {
             $width ??= $presetOptions->width;
             $height ??= $presetOptions->height;
@@ -156,7 +172,9 @@ final readonly class ImageHelper implements ImageHelperInterface
             $fit ??= $presetOptions->fit;
             $placeholder ??= $presetOptions->placeholder;
             $modifiers = [...$presetOptions->modifiers, ...$modifiers];
+            $layout ??= $presetOptions->layout;
         }
+        $layout = ImageLayout::check($layout ?? $this->defaultLayout);
 
         $loading ??= $priority ? 'eager' : 'lazy';
         $fetchPriority ??= $priority ? 'high' : null;
@@ -174,6 +192,8 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sizes: $sizes,
                 unoptimized: true,
                 attributes: $attributes,
+                layout: $layout,
+                layoutStyle: ImageLayout::style($layout, $width, $height, $fit ?? $this->defaultFit),
             ));
         }
 
@@ -190,13 +210,16 @@ final readonly class ImageHelper implements ImageHelperInterface
         );
         $requestedWidth = $width;
         $requestedHeight = $height;
+        $requestedSizes = $sizes;
 
         [$width, $height, $resolvedSourceWidth, $resolvedSourceHeight] = $this->resolveDimensions(
             $image, $loaderName, $width, $height, $sourceWidth, $sourceHeight, $effectiveResolveMetadata,
         );
+        $sizes ??= ImageLayout::sizes($layout, $width);
 
         $transformerName = $this->pipeline->resolveTransformerName($transformer, $loaderName);
         $imageTransformer = $this->transformerRegistry->get($transformerName);
+        $formats = $this->outputFormats($formats, $imageTransformer);
         // A delegating loader (e.g. a chain) names the loader that loaded the image, which serves it
         $servingLoader = $image->loader ?? $loaderName;
         $transformerContext = (new TransformerContextFactory($this->loaderRegistry, $this->transformerRegistry))
@@ -210,8 +233,9 @@ final readonly class ImageHelper implements ImageHelperInterface
         );
 
         [$sources, $fallbackSrc, $fallbackSrcset] = $this->generateSources(
-            $imageTransformer, $image, $transformerContext,
+            $imageTransformer, $image, $transformerContext, $formats,
             $resolvedSourceWidth, $resolvedSourceHeight, $width, $height, $sizes, $quality, $fit, $modifiers,
+            ImageLayout::maxCandidateWidth($layout, $width),
         );
 
         $artDirectedSources = [];
@@ -220,7 +244,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 $media, $entry, $imageTransformer, $loader, $loaderName, $transformerName,
                 $route, $routeParameters, $effectiveResolveMetadata,
                 $src, $context, $image, $transformerContext, $resolvedSourceWidth, $resolvedSourceHeight,
-                $requestedWidth, $requestedHeight, $sizes, $quality, $fit, $modifiers,
+                $requestedWidth, $requestedHeight, $requestedSizes, $quality, $fit, $modifiers, $formats, $layout,
             );
         }
         if ([] !== $artDirectedSources) {
@@ -242,6 +266,8 @@ final readonly class ImageHelper implements ImageHelperInterface
             loader: $servingLoader,
             transformer: $transformerName,
             placeholder: $placeholderName,
+            layout: $layout,
+            layoutStyle: ImageLayout::style($layout, $width, $height, $fit ?? $this->defaultFit),
         ));
     }
 
@@ -250,6 +276,7 @@ final readonly class ImageHelper implements ImageHelperInterface
      * @param array<string, int|string> $modifiers
      * @param array<string, mixed>      $context
      * @param array<string, mixed>      $routeParameters
+     * @param list<string>|null         $formats
      */
     public function imageSet(
         ?string $src = null,
@@ -268,8 +295,10 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?string $route = null,
         array $routeParameters = [],
         ?string $preset = null,
+        ?array $formats = null,
     ): string {
         $presetOptions = $this->preset($preset);
+        $formats = $this->resolveFormats($formats, $presetOptions);
         if ($presetOptions instanceof ImagePreset) {
             $width ??= $presetOptions->width;
             $height ??= $presetOptions->height;
@@ -295,11 +324,12 @@ final readonly class ImageHelper implements ImageHelperInterface
 
         $transformerName = $this->pipeline->resolveTransformerName($transformer, $loaderName);
         $imageTransformer = $this->transformerRegistry->get($transformerName);
+        $formats = $this->outputFormats($formats, $imageTransformer);
         $transformerContext = (new TransformerContextFactory($this->loaderRegistry, $this->transformerRegistry))
             ->create($image, $loaderName, $transformerName, $route, $routeParameters);
 
         $candidates = [];
-        foreach ($this->formats as $format) {
+        foreach ($formats as $format) {
             $previousWidth = null;
             foreach ($densities as $density) {
                 $candidateWidth = null !== $width ? $width * $density : null;
@@ -323,7 +353,10 @@ final readonly class ImageHelper implements ImageHelperInterface
                     modifiers: $modifiers,
                 ), $transformerContext);
 
-                $candidates[] = sprintf("url('%s') %dx type('%s')", $this->cssUrl($url), $density, $this->getMimeType($format));
+                $mimeType = $this->getMimeType($format);
+                $candidates[] = null !== $mimeType
+                    ? sprintf("url('%s') %dx type('%s')", $this->cssUrl($url), $density, $mimeType)
+                    : sprintf("url('%s') %dx", $this->cssUrl($url), $density);
             }
         }
 
@@ -356,6 +389,60 @@ final readonly class ImageHelper implements ImageHelperInterface
     }
 
     /**
+     * The formats given, else the preset's; null when neither sets any.
+     *
+     * @param array<mixed>|null $formats
+     *
+     * @return list<string>|null
+     *
+     * @throws InvalidTransformationException When the formats are not a non-empty list of known formats
+     */
+    private function resolveFormats(?array $formats, ?ImagePreset $preset): ?array
+    {
+        $formats ??= $preset?->formats;
+        if (null === $formats) {
+            return null;
+        }
+
+        if ([] === $formats || !array_is_list($formats)) {
+            throw new InvalidTransformationException(sprintf('"formats" must be a non-empty list of formats, among "%s".', implode('", "', self::FORMATS)));
+        }
+
+        $checked = [];
+        foreach ($formats as $format) {
+            if (!is_string($format) || !in_array($format, self::FORMATS, true)) {
+                throw new InvalidTransformationException(sprintf('Unknown format %s in "formats". Known formats: "%s".', is_string($format) ? '"' . $format . '"' : get_debug_type($format), implode('", "', self::FORMATS)));
+            }
+            $checked[] = $format;
+        }
+
+        return $checked;
+    }
+
+    /**
+     * The formats of an image: its own (option or preset), else none when the transformer negotiates the format with
+     * the browser (a null format: one srcset, no <source>), else the configured ones.
+     *
+     * @param list<string>|null $formats
+     *
+     * @return non-empty-list<string|null>
+     */
+    private function outputFormats(?array $formats, ImageTransformerInterface $transformer): array
+    {
+        if (null !== $formats && [] !== $formats) {
+            return $formats;
+        }
+
+        if ($transformer instanceof FormatNegotiatingTransformerInterface && $transformer->negotiatesFormat()) {
+            return [null];
+        }
+
+        $configured = array_values($this->formats);
+
+        return [] !== $configured ? $configured : ['jpg'];
+    }
+
+    /**
      * @throws \Silarhi\PicassoBundle\Exception\PresetNotFoundException
      */
     private function preset(?string $name): ?ImagePreset
@@ -368,11 +455,13 @@ final readonly class ImageHelper implements ImageHelperInterface
      * fallback is the image's own). The entry inherits from the image every option it omits; its width and height
      * are inherited together, since setting one changes the aspect ratio.
      *
-     * @param array<string, mixed>      $entry
-     * @param array<string, mixed>      $routeParameters
-     * @param array<string, mixed>      $context
-     * @param TransformerContext        $transformerContext
-     * @param array<string, int|string> $modifiers
+     * @param array<string, mixed>        $entry
+     * @param array<string, mixed>        $routeParameters
+     * @param array<string, mixed>        $context
+     * @param TransformerContext          $transformerContext
+     * @param array<string, int|string>   $modifiers
+     * @param non-empty-list<string|null> $formats
+     * @param string|null                 $layout             Layout of the image, deriving the sizes the entry and the image omit
      *
      * @return list<ImageSource>
      *
@@ -400,6 +489,8 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?int $quality,
         ?string $fit,
         array $modifiers,
+        array $formats,
+        ?string $layout,
     ): array {
         $unknown = array_diff(array_keys($entry), self::ART_DIRECTION_KEYS);
         if ([] !== $unknown) {
@@ -439,9 +530,11 @@ final readonly class ImageHelper implements ImageHelperInterface
             );
         }
 
+        $sizes ??= ImageLayout::sizes($layout, $entryWidth);
+        $maxWidth = ImageLayout::maxCandidateWidth($layout, $entryWidth);
         $hasDimensions = null !== $entryWidth && null !== $entryHeight;
         $sources = [];
-        foreach ($this->formats as $format) {
+        foreach ($formats as $format) {
             $entries = $this->srcsetGenerator->generateSrcset(
                 transformer: $imageTransformer,
                 image: $image,
@@ -455,6 +548,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sourceWidth: $sourceWidth,
                 sourceHeight: $sourceHeight,
                 modifiers: $modifiers,
+                maxWidth: $maxWidth,
             );
 
             $sources[] = new ImageSource(
@@ -667,8 +761,11 @@ final readonly class ImageHelper implements ImageHelperInterface
     }
 
     /**
-     * @param TransformerContext        $transformerContext
-     * @param array<string, int|string> $modifiers
+     * @param TransformerContext          $transformerContext
+     * @param non-empty-list<string|null> $formats            Formats of the sources, the last one is the <img>'s; null
+     *                                                        leaves it to the transformer
+     * @param array<string, int|string>   $modifiers
+     * @param int|null                    $maxWidth           Widest candidate the layout asks for
      *
      * @return array{0: ImageSource[], 1: string|null, 2: string|null} [sources, fallbackSrc, fallbackSrcset]
      */
@@ -676,6 +773,7 @@ final readonly class ImageHelper implements ImageHelperInterface
         ImageTransformerInterface $imageTransformer,
         Image $image,
         array $transformerContext,
+        array $formats,
         ?int $sourceWidth,
         ?int $sourceHeight,
         ?int $width,
@@ -684,17 +782,17 @@ final readonly class ImageHelper implements ImageHelperInterface
         ?int $quality,
         ?string $fit,
         array $modifiers,
+        ?int $maxWidth,
     ): array {
         $quality ??= $this->defaultQuality;
         $fit ??= $this->defaultFit;
-        $formats = $this->formats;
-        $fallbackFormat = false !== end($formats) ? end($formats) : 'jpg';
+        $fallbackFormat = $formats[count($formats) - 1];
 
         $sources = [];
         $fallbackSrc = null;
         $fallbackSrcset = null;
 
-        foreach ($this->formats as $format) {
+        foreach ($formats as $format) {
             $entries = $this->srcsetGenerator->generateSrcset(
                 transformer: $imageTransformer,
                 image: $image,
@@ -708,6 +806,7 @@ final readonly class ImageHelper implements ImageHelperInterface
                 sourceWidth: $sourceWidth,
                 sourceHeight: $sourceHeight,
                 modifiers: $modifiers,
+                maxWidth: $maxWidth,
             );
 
             $srcsetString = $this->srcsetGenerator->buildSrcsetString($entries);
@@ -750,9 +849,10 @@ final readonly class ImageHelper implements ImageHelperInterface
         return $this->loaderRegistry->getDefaultPlaceholder($loaderName) ?? $this->defaultPlaceholder;
     }
 
-    private function getMimeType(string $format): string
+    private function getMimeType(?string $format): ?string
     {
         return match ($format) {
+            null => null,
             'avif' => 'image/avif',
             'webp' => 'image/webp',
             'jpg', 'jpeg', 'pjpg' => 'image/jpeg',

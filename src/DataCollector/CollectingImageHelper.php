@@ -122,6 +122,8 @@ final readonly class CollectingImageHelper implements ImageHelperInterface
         array $modifiers = [],
         ?string $preset = null,
         array $artDirection = [],
+        ?array $formats = null,
+        ?string $layout = null,
     ): ImageRenderData {
         $start = microtime(true);
         $data = $this->inner->imageData(
@@ -149,6 +151,8 @@ final readonly class CollectingImageHelper implements ImageHelperInterface
             modifiers: $modifiers,
             preset: $preset,
             artDirection: $artDirection,
+            formats: $formats,
+            layout: $layout,
         );
         $duration = (microtime(true) - $start) * 1000;
 
@@ -179,6 +183,7 @@ final readonly class CollectingImageHelper implements ImageHelperInterface
         ?string $route = null,
         array $routeParameters = [],
         ?string $preset = null,
+        ?array $formats = null,
     ): string {
         $start = microtime(true);
         $imageSet = $this->inner->imageSet(
@@ -198,6 +203,7 @@ final readonly class CollectingImageHelper implements ImageHelperInterface
             route: $route,
             routeParameters: $routeParameters,
             preset: $preset,
+            formats: $formats,
         );
         $duration = (microtime(true) - $start) * 1000;
 

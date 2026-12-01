@@ -62,6 +62,13 @@ class AuthoringKernel extends AbstractPicassoKernel
                     'transformer' => 'imgix',
                     'width' => 40,
                 ],
+                'logo' => [
+                    'width' => 40,
+                    'formats' => ['webp', 'png'],
+                ],
+                'banner' => [
+                    'layout' => 'full-width',
+                ],
             ],
             'loaders' => [
                 'filesystem' => [
@@ -77,6 +84,11 @@ class AuthoringKernel extends AbstractPicassoKernel
                 ],
                 'imgix' => [
                     'base_url' => 'https://test.imgix.net',
+                ],
+                'imgix_auto' => [
+                    'type' => 'imgix',
+                    'base_url' => 'https://test.imgix.net',
+                    'auto_format' => true,
                 ],
                 'query' => [
                     'type' => 'service',

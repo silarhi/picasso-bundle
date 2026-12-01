@@ -72,11 +72,18 @@ interface ImageHelperInterface
      *                                                             image's own: each takes src, context, width, height,
      *                                                             sourceWidth, sourceHeight, sizes, quality, fit, modifiers
      *                                                             and preset, and inherits from the image what it omits
+     * @param list<string>|null                   $formats         Output formats, in order of preference, replacing the
+     *                                                             configured ones (else the preset's): the last one is the
+     *                                                             <img>'s, the others become <source> elements
+     * @param string|null                         $layout          "fixed", "constrained" or "full-width" (else the preset's,
+     *                                                             else the configured default_layout): derives the sizes
+     *                                                             attribute, the widest srcset candidate and an inline style
      *
      * @throws InvalidRouteException          When the loader is private and no route is given, the transformer cannot
      *                                        serve a route, or a route parameter clashes with a transformation param
-     * @throws InvalidTransformationException When the transformer cannot express a modifier, or an art-direction entry
-     *                                        has an unknown key or a value of the wrong type
+     * @throws InvalidTransformationException When the transformer cannot express a modifier, an art-direction entry
+     *                                        has an unknown key or a value of the wrong type, or a format or the
+     *                                        layout is unknown
      * @throws PresetNotFoundException        When a preset is not configured
      */
     public function imageData(
@@ -104,6 +111,8 @@ interface ImageHelperInterface
         array $modifiers = [],
         ?string $preset = null,
         array $artDirection = [],
+        ?array $formats = null,
+        ?string $layout = null,
     ): ImageRenderData;
 
     /**
@@ -115,12 +124,13 @@ interface ImageHelperInterface
      * @param array<string, int|string> $modifiers       Further manipulations, in Glide's vocabulary (flip, or, bri…)
      * @param array<string, mixed>      $context         Extra context for the loader
      * @param array<string, mixed>      $routeParameters Parameters of the route
+     * @param list<string>|null         $formats         Output formats replacing the configured ones (else the preset's)
      *
      * @return string The image-set() value, e.g. image-set(url('…') 1x type('image/avif'), …)
      *
      * @throws InvalidRouteException          When the loader is private and no route is given, or the transformer
      *                                        cannot serve a route
-     * @throws InvalidTransformationException When the transformer cannot express a modifier
+     * @throws InvalidTransformationException When the transformer cannot express a modifier, or a format is unknown
      * @throws PresetNotFoundException        When the preset is not configured
      */
     public function imageSet(
@@ -140,5 +150,6 @@ interface ImageHelperInterface
         ?string $route = null,
         array $routeParameters = [],
         ?string $preset = null,
+        ?array $formats = null,
     ): string;
 }
