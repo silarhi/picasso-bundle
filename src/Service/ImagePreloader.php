@@ -84,9 +84,11 @@ final readonly class ImagePreloader
     private function sourceLink(ImageSource $source, ?string $sizes): Link
     {
         // The srcset's first URL, in the source's format, for browsers ignoring imagesrcset
-        $link = (new Link(Link::REL_PRELOAD, explode(' ', $source->srcset, 2)[0]))
-            ->withAttribute('type', $source->type)
-            ->withAttribute('imagesrcset', $source->srcset);
+        $link = new Link(Link::REL_PRELOAD, explode(' ', $source->srcset, 2)[0]);
+        if (null !== $source->type) {
+            $link = $link->withAttribute('type', $source->type);
+        }
+        $link = $link->withAttribute('imagesrcset', $source->srcset);
 
         return $this->withImageAttributes($link, $sizes);
     }

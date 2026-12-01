@@ -82,6 +82,11 @@ class AuthoringKernel extends AbstractPicassoKernel
                 'imgix' => [
                     'base_url' => 'https://test.imgix.net',
                 ],
+                'imgix_auto' => [
+                    'type' => 'imgix',
+                    'base_url' => 'https://test.imgix.net',
+                    'auto_format' => true,
+                ],
                 'query' => [
                     'type' => 'service',
                     'service' => StubQueryTransformer::class,

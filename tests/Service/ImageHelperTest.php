@@ -794,7 +794,7 @@ class ImageHelperTest extends TestCase
 
         self::assertSame(
             ['image/gif', 'image/jpeg', 'image/jpeg', 'image/jpeg', 'image/png', 'image/tiff'],
-            array_map(static fn (ImageSource $source): string => $source->type, $data->sources),
+            array_map(static fn (ImageSource $source): ?string => $source->type, $data->sources),
         );
     }
 

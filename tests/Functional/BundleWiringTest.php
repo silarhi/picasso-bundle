@@ -1531,6 +1531,21 @@ class BundleWiringTest extends TestCase
         $this->loadExtension(['placeholders' => ['hash' => ['type' => 'blurhash']]]);
     }
 
+    public function testImgixAutoFormatIsWired(): void
+    {
+        $container = $this->loadExtension(['transformers' => ['imgix' => ['base_url' => 'https://example.imgix.net', 'auto_format' => true]]]);
+
+        self::assertTrue($container->getDefinition('picasso.transformer.imgix')->getArgument('$autoFormat'));
+    }
+
+    public function testAutoFormatIsOnlySupportedByImgix(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Transformer "glide": the "auto_format" option is only supported by imgix transformers.');
+
+        $this->loadExtension(['transformers' => ['glide' => ['sign_key' => self::SIGN_KEY, 'auto_format' => true]]]);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */

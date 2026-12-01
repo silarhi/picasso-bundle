@@ -154,7 +154,7 @@ class AuthoringFeaturesTest extends KernelTestCase
     {
         $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, artDirection: ['(max-width: 640px)' => ['width' => 20]], formats: ['avif', 'png']);
 
-        self::assertSame(['image/avif', 'image/png', 'image/avif'], array_map(static fn (ImageSource $source): string => $source->type, $data->sources));
+        self::assertSame(['image/avif', 'image/png', 'image/avif'], array_map(static fn (ImageSource $source): ?string => $source->type, $data->sources));
     }
 
     public function testImageSetTakesFormats(): void
@@ -162,6 +162,39 @@ class AuthoringFeaturesTest extends KernelTestCase
         $css = $this->helper()->imageSet(src: 'photo.jpg', width: 40, densities: [1], formats: ['png']);
 
         self::assertMatchesRegularExpression("#^image-set\\(url\\('[^']+fm=png[^']+'\\) 1x type\\('image/png'\\)\\)$#", $css);
+    }
+
+    public function testANegotiatingTransformerRendersAPlainImg(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, transformer='imgix_auto', attributes={alt: 'Photo'}) }}");
+
+        self::assertStringNotContainsString('<picture>', $html);
+        self::assertStringContainsString('src="https://test.imgix.net/photo.jpg?w=40&amp;h=20&amp;q=75&amp;fit=clip&amp;auto=format"', $html);
+        self::assertStringContainsString('srcset="https://test.imgix.net/photo.jpg?w=40&amp;h=20&amp;q=75&amp;fit=clip&amp;auto=format 1x, ', $html);
+    }
+
+    public function testFormatsOfTheImageWinOverNegotiation(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, transformer: 'imgix_auto', formats: ['webp', 'png']);
+
+        self::assertSame('image/webp', $data->sources[0]->type);
+        self::assertStringContainsString('fm=png', (string) $data->fallbackSrc);
+        self::assertStringNotContainsString('auto=format', (string) $data->fallbackSrc);
+    }
+
+    public function testNegotiatedArtDirectedSourcesHaveNoType(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, transformer='imgix_auto', artDirection={'(max-width: 640px)': {width: 20}}, attributes={alt: 'Photo'}) }}");
+
+        self::assertMatchesRegularExpression('#<source\s+media="\(max-width: 640px\)"\s+srcset="https://test\.imgix\.net/photo\.jpg\?w=20&amp;h=10&amp;q=75&amp;fit=clip&amp;auto=format 1x#', $html);
+        self::assertStringNotContainsString('type=', $html);
+    }
+
+    public function testNegotiatedImageSetHasNoType(): void
+    {
+        $css = $this->helper()->imageSet(src: 'photo.jpg', width: 40, densities: [1, 2], transformer: 'imgix_auto');
+
+        self::assertSame("image-set(url('https://test.imgix.net/photo.jpg?w=40&h=20&q=75&fit=clip&auto=format') 1x, url('https://test.imgix.net/photo.jpg?w=80&h=40&q=75&fit=clip&auto=format') 2x)", $css);
     }
 
     /**

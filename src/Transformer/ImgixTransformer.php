@@ -36,7 +36,7 @@ use Throwable;
  *
  * @see https://docs.imgix.com/apis/rendering
  */
-final readonly class ImgixTransformer implements PurgableTransformerInterface, ModifierAwareTransformerInterface
+final readonly class ImgixTransformer implements PurgableTransformerInterface, FormatNegotiatingTransformerInterface, ModifierAwareTransformerInterface
 {
     private const PURGE_API_URL = 'https://api.imgix.com/api/v1/purge';
 
@@ -61,6 +61,10 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface, M
         'markfit' => 'mark-fit',
     ];
 
+    /**
+     * @param bool $autoFormat Let Imgix pick the output format from the request (auto=format) when the transformation
+     *                         has none, so images get a plain <img> instead of a <source> per configured format
+     */
     public function __construct(
         private string $baseUrl,
         #[SensitiveParameter] private ?string $signKey = null,
@@ -68,7 +72,13 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface, M
         private ?ClientInterface $httpClient = null,
         private ?RequestFactoryInterface $requestFactory = null,
         private ?StreamFactoryInterface $streamFactory = null,
+        private bool $autoFormat = false,
     ) {
+    }
+
+    public function negotiatesFormat(): bool
+    {
+        return $this->autoFormat;
     }
 
     public function url(Image $image, ImageTransformation $transformation, array $context = []): string
@@ -160,6 +170,11 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface, M
 
         foreach ($transformation->modifiers as $key => $value) {
             $imgix = [...$imgix, ...self::mapModifier($key, $value)];
+        }
+
+        if ($this->autoFormat && null === $transformation->format) {
+            // Joined to an "auto" modifier (e.g. compress): Imgix takes a comma-separated list
+            $imgix['auto'] = isset($imgix['auto']) ? 'format,' . $imgix['auto'] : 'format';
         }
 
         return $imgix;

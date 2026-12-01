@@ -53,7 +53,7 @@ final readonly class ImageRenderData implements JsonSerializable
      * @return array{
      *     fallbackSrc: string|null,
      *     fallbackSrcset: string|null,
-     *     sources: list<array{type: string, srcset: string, media: string|null, sizes: string|null, width: int|null, height: int|null}>,
+     *     sources: list<array{type: string|null, srcset: string, media: string|null, sizes: string|null, width: int|null, height: int|null}>,
      *     placeholderUri: string|null,
      *     width: int|null,
      *     height: int|null,

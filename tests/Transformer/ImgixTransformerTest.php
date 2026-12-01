@@ -34,6 +34,30 @@ class ImgixTransformerTest extends TestCase
         self::assertStringContainsString('fm=webp', $url);
     }
 
+    public function testAutoFormatLeavesTheFormatToImgix(): void
+    {
+        $transformer = new ImgixTransformer('https://my-source.imgix.net', autoFormat: true);
+
+        self::assertTrue($transformer->negotiatesFormat());
+        self::assertSame('https://my-source.imgix.net/photo.jpg?w=300&auto=format', $transformer->url(new Image(path: 'photo.jpg'), new ImageTransformation(width: 300)));
+        self::assertSame('https://my-source.imgix.net/photo.jpg?w=300&fm=png', $transformer->url(new Image(path: 'photo.jpg'), new ImageTransformation(width: 300, format: 'png')), 'a format given wins');
+    }
+
+    public function testAutoFormatIsJoinedToAnAutoModifier(): void
+    {
+        $transformer = new ImgixTransformer('https://my-source.imgix.net', autoFormat: true);
+
+        self::assertSame('https://my-source.imgix.net/photo.jpg?auto=format%2Ccompress', $transformer->url(new Image(path: 'photo.jpg'), new ImageTransformation(modifiers: ['auto' => 'compress'])));
+    }
+
+    public function testFormatIsNotNegotiatedByDefault(): void
+    {
+        $transformer = new ImgixTransformer('https://my-source.imgix.net');
+
+        self::assertFalse($transformer->negotiatesFormat());
+        self::assertSame('https://my-source.imgix.net/photo.jpg?w=300', $transformer->url(new Image(path: 'photo.jpg'), new ImageTransformation(width: 300)));
+    }
+
     public function testUrlGeneratesSignedUrl(): void
     {
         $transformer = new ImgixTransformer('https://my-source.imgix.net', 'my-sign-key');

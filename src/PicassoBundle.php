@@ -511,6 +511,10 @@ final class PicassoBundle extends AbstractBundle
                             ->scalarNode('http_client')->defaultNull()->info('PSR-18 HTTP client service ID for imgix purge.')->end()
                             ->scalarNode('request_factory')->defaultNull()->info('PSR-17 request factory service ID for imgix purge.')->end()
                             ->scalarNode('stream_factory')->defaultNull()->info('PSR-17 stream factory service ID for imgix purge.')->end()
+                            ->booleanNode('auto_format')
+                                ->defaultFalse()
+                                ->info('Imgix: let Imgix pick the output format from the browser (auto=format), so images get a plain <img> instead of a <source> per configured format. Images with formats of their own keep them.')
+                            ->end()
                             ->scalarNode('service')->defaultNull()->info('Service ID for custom transformers (type: service).')->end()
                             ->scalarNode('url_alias')
                                 ->defaultNull()
@@ -577,7 +581,7 @@ final class PicassoBundle extends AbstractBundle
          *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>}>,
          *     placeholders: array<string, array{enabled: bool, type: string|null, size: int, blur: int|null, quality: int|null, fit: string|null, format: string|null, components_x: int, components_y: int, driver: string, service: string|null}>,
          *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
-         *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
+         *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, auto_format: bool, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
          * } $config
          */
         $services = $container->services();
@@ -797,6 +801,10 @@ final class PicassoBundle extends AbstractBundle
                 throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s" must specify a "type" (glide, imgix, or service).', $name));
             }
 
+            if ($transformerConfig['auto_format'] && 'imgix' !== $type) {
+                throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s": the "auto_format" option is only supported by imgix transformers.', $name));
+            }
+
             $tag = ['key' => $name];
             if (null !== $transformerConfig['url_alias']) {
                 $tag['url_alias'] = $transformerConfig['url_alias'];
@@ -876,9 +884,12 @@ final class PicassoBundle extends AbstractBundle
                         $imgixArgs[] = service($transformerConfig['stream_factory'] ?? $httpClientService);
                     }
 
-                    $services->set('picasso.transformer.' . $name, ImgixTransformer::class)
+                    $imgix = $services->set('picasso.transformer.' . $name, ImgixTransformer::class)
                         ->args($imgixArgs)
                         ->tag('picasso.transformer', $tag);
+                    if ($transformerConfig['auto_format']) {
+                        $imgix->arg('$autoFormat', true);
+                    }
                     break;
 
                 case 'service':

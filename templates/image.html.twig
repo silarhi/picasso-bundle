@@ -36,7 +36,7 @@
                 {% set sourceSizes = source.sizes ?? data.sizes %}
                 <source
                     {% if source.media %}media="{{ source.media }}"{% endif %}
-                    type="{{ source.type }}"
+                    {% if source.type %}type="{{ source.type }}"{% endif %}
                     srcset="{{ source.srcset|picasso_escape_urls }}"
                     {% if sourceSizes %}sizes="{{ sourceSizes }}"{% endif %}
                     {% if source.width and source.height %}width="{{ source.width }}" height="{{ source.height }}"{% endif %}

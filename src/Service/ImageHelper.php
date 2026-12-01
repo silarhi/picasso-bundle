@@ -15,6 +15,7 @@ namespace Silarhi\PicassoBundle\Service;
 
 use function array_is_list;
 use function array_key_exists;
+use function count;
 use function get_debug_type;
 use function in_array;
 use function is_array;
@@ -28,6 +29,7 @@ use Silarhi\PicassoBundle\Dto\ImageRenderData;
 use Silarhi\PicassoBundle\Dto\ImageSource;
 use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Exception\InvalidTransformationException;
+use Silarhi\PicassoBundle\Transformer\FormatNegotiatingTransformerInterface;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 
 use function sprintf;
@@ -208,6 +210,7 @@ final readonly class ImageHelper implements ImageHelperInterface
 
         $transformerName = $this->pipeline->resolveTransformerName($transformer, $loaderName);
         $imageTransformer = $this->transformerRegistry->get($transformerName);
+        $formats = $this->outputFormats($formats, $imageTransformer);
         // A delegating loader (e.g. a chain) names the loader that loaded the image, which serves it
         $servingLoader = $image->loader ?? $loaderName;
         $transformerContext = (new TransformerContextFactory($this->loaderRegistry, $this->transformerRegistry))
@@ -309,6 +312,7 @@ final readonly class ImageHelper implements ImageHelperInterface
 
         $transformerName = $this->pipeline->resolveTransformerName($transformer, $loaderName);
         $imageTransformer = $this->transformerRegistry->get($transformerName);
+        $formats = $this->outputFormats($formats, $imageTransformer);
         $transformerContext = (new TransformerContextFactory($this->loaderRegistry, $this->transformerRegistry))
             ->create($image, $loaderName, $transformerName, $route, $routeParameters);
 
@@ -337,7 +341,10 @@ final readonly class ImageHelper implements ImageHelperInterface
                     modifiers: $modifiers,
                 ), $transformerContext);
 
-                $candidates[] = sprintf("url('%s') %dx type('%s')", $this->cssUrl($url), $density, $this->getMimeType($format));
+                $mimeType = $this->getMimeType($format);
+                $candidates[] = null !== $mimeType
+                    ? sprintf("url('%s') %dx type('%s')", $this->cssUrl($url), $density, $mimeType)
+                    : sprintf("url('%s') %dx", $this->cssUrl($url), $density);
             }
         }
 
@@ -370,33 +377,57 @@ final readonly class ImageHelper implements ImageHelperInterface
     }
 
     /**
-     * The formats given, else the preset's, else the configured ones.
+     * The formats given, else the preset's; null when neither sets any.
      *
      * @param array<mixed>|null $formats
      *
-     * @return list<string>
+     * @return list<string>|null
      *
      * @throws InvalidTransformationException When the formats are not a non-empty list of known formats
      */
-    private function resolveFormats(?array $formats, ?ImagePreset $preset): array
+    private function resolveFormats(?array $formats, ?ImagePreset $preset): ?array
     {
         $formats ??= $preset?->formats;
         if (null === $formats) {
-            return array_values($this->formats);
+            return null;
         }
 
         if ([] === $formats || !array_is_list($formats)) {
             throw new InvalidTransformationException(sprintf('"formats" must be a non-empty list of formats, among "%s".', implode('", "', self::FORMATS)));
         }
 
+        $checked = [];
         foreach ($formats as $format) {
             if (!is_string($format) || !in_array($format, self::FORMATS, true)) {
                 throw new InvalidTransformationException(sprintf('Unknown format %s in "formats". Known formats: "%s".', is_string($format) ? '"' . $format . '"' : get_debug_type($format), implode('", "', self::FORMATS)));
             }
+            $checked[] = $format;
         }
 
-        /* @var list<string> $formats */
-        return $formats;
+        return $checked;
+    }
+
+    /**
+     * The formats of an image: its own (option or preset), else none when the transformer negotiates the format with
+     * the browser (a null format: one srcset, no <source>), else the configured ones.
+     *
+     * @param list<string>|null $formats
+     *
+     * @return non-empty-list<string|null>
+     */
+    private function outputFormats(?array $formats, ImageTransformerInterface $transformer): array
+    {
+        if (null !== $formats && [] !== $formats) {
+            return $formats;
+        }
+
+        if ($transformer instanceof FormatNegotiatingTransformerInterface && $transformer->negotiatesFormat()) {
+            return [null];
+        }
+
+        $configured = array_values($this->formats);
+
+        return [] !== $configured ? $configured : ['jpg'];
     }
 
     /**
@@ -412,12 +443,12 @@ final readonly class ImageHelper implements ImageHelperInterface
      * fallback is the image's own). The entry inherits from the image every option it omits; its width and height
      * are inherited together, since setting one changes the aspect ratio.
      *
-     * @param array<string, mixed>      $entry
-     * @param array<string, mixed>      $routeParameters
-     * @param array<string, mixed>      $context
-     * @param TransformerContext        $transformerContext
-     * @param array<string, int|string> $modifiers
-     * @param list<string>              $formats
+     * @param array<string, mixed>        $entry
+     * @param array<string, mixed>        $routeParameters
+     * @param array<string, mixed>        $context
+     * @param TransformerContext          $transformerContext
+     * @param array<string, int|string>   $modifiers
+     * @param non-empty-list<string|null> $formats
      *
      * @return list<ImageSource>
      *
@@ -713,9 +744,10 @@ final readonly class ImageHelper implements ImageHelperInterface
     }
 
     /**
-     * @param TransformerContext        $transformerContext
-     * @param list<string>              $formats            Formats of the sources, the last one is the <img>'s
-     * @param array<string, int|string> $modifiers
+     * @param TransformerContext          $transformerContext
+     * @param non-empty-list<string|null> $formats            Formats of the sources, the last one is the <img>'s; null
+     *                                                        leaves it to the transformer
+     * @param array<string, int|string>   $modifiers
      *
      * @return array{0: ImageSource[], 1: string|null, 2: string|null} [sources, fallbackSrc, fallbackSrcset]
      */
@@ -735,7 +767,7 @@ final readonly class ImageHelper implements ImageHelperInterface
     ): array {
         $quality ??= $this->defaultQuality;
         $fit ??= $this->defaultFit;
-        $fallbackFormat = false !== end($formats) ? end($formats) : 'jpg';
+        $fallbackFormat = $formats[count($formats) - 1];
 
         $sources = [];
         $fallbackSrc = null;
@@ -797,9 +829,10 @@ final readonly class ImageHelper implements ImageHelperInterface
         return $this->loaderRegistry->getDefaultPlaceholder($loaderName) ?? $this->defaultPlaceholder;
     }
 
-    private function getMimeType(string $format): string
+    private function getMimeType(?string $format): ?string
     {
         return match ($format) {
+            null => null,
             'avif' => 'image/avif',
             'webp' => 'image/webp',
             'jpg', 'jpeg', 'pjpg' => 'image/jpeg',

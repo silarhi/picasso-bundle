@@ -82,6 +82,8 @@ Some images need other formats: a transparent logo would fall back to a JPEG, wh
 
 Art-directed sources take the formats of the image. An unknown format throws an `InvalidTransformationException`.
 
+A CDN able to pick the format from the browser renders one srcset instead: see [Imgix format negotiation](/transformers/imgix/#format-negotiation).
+
 Every format multiplies the variants of each image: 16 widths × 3 formats is 48 renders for a crawler fetching them all. Trimming the widths your layout never uses, or dropping WebP when you serve AVIF, cuts the [cost of a cold cache](/concepts/performance/#tuning-for-crawlers).
 
 ## Avoiding layout shifts

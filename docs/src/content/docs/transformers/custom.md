@@ -62,3 +62,26 @@ class CloudinaryTransformer implements ModifierAwareTransformerInterface
 ```
 
 `$options` holds the attributes of the transformer's `picasso.transformer` tag, for checks depending on its configuration.
+
+## Format negotiation
+
+A service able to pick the output format from the browser's `Accept` header implements `FormatNegotiatingTransformerInterface`. When `negotiatesFormat()` returns `true`, images with no formats of their own are rendered as a plain `<img>`, and `url()` receives transformations without a format: leave it to the service then.
+
+```php
+use Silarhi\PicassoBundle\Transformer\FormatNegotiatingTransformerInterface;
+
+#[AsImageTransformer('cloudinary')]
+class CloudinaryTransformer implements FormatNegotiatingTransformerInterface
+{
+    public function negotiatesFormat(): bool
+    {
+        return true;
+    }
+
+    public function url(Image $image, ImageTransformation $transformation, array $context = []): string
+    {
+        $format = $transformation->format ?? 'auto'; // f_auto
+        // …
+    }
+}
+```

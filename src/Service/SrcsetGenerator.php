@@ -71,7 +71,7 @@ class SrcsetGenerator
     public function generateSrcset(
         ImageTransformerInterface $transformer,
         Image $image,
-        string $format,
+        ?string $format,
         ?int $width = null,
         ?int $height = null,
         ?string $sizes = null,
@@ -150,7 +150,7 @@ class SrcsetGenerator
     public function getFallbackUrl(
         ImageTransformerInterface $transformer,
         Image $image,
-        string $format,
+        ?string $format,
         ?int $width = null,
         ?int $height = null,
         ?int $quality = null,

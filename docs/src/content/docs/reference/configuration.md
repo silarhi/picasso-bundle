@@ -165,6 +165,7 @@ picasso:
         #     http_client: ~   # PSR-18 HTTP client service ID for purge
         #     request_factory: ~ # PSR-17 request factory service ID for purge
         #     stream_factory: ~  # PSR-17 stream factory service ID for purge
+        #     auto_format: false # let Imgix pick the format from the browser: a plain <img>, no <source> per format
 
         # my_transformer:
         #     type: service

@@ -13,8 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Documentation: [Protecting image URLs](https://picasso-bundle.silarhi.dev/guides/protecting-urls/), what keeps strangers from making your server or CDN render images on demand, per transformer, and [Replacing an original](https://picasso-bundle.silarhi.dev/guides/cache-purge/#replacing-an-original), why a new path per version of an image beats purging.
 
+- Imgix format negotiation: with the new `auto_format` option, Imgix picks the output format from the browser (`auto=format`), and images get a plain `<img>` with one srcset instead of a `<source>` per configured format. Images with formats of their own keep them. Custom transformers opt in with the new `FormatNegotiatingTransformerInterface` ([Format negotiation](https://picasso-bundle.silarhi.dev/transformers/imgix/#format-negotiation)).
+
 ### Changed
 
+- `ImageSource::$type` (and `type` in the JSON of `ImageRenderData`) is `null` for the art-directed sources of a format-negotiating transformer, which carry no `type`. `SrcsetGenerator::generateSrcset()` and `getFallbackUrl()` accept a `null` format: subclasses overriding them must widen their `$format` parameter.
 - `ImageHelperInterface::imageData()` and `imageSet()` take one more optional parameter, `formats`. Custom implementations of the interface (e.g. decorators) must add it.
 - The modifiers of a preset are checked when the container is compiled, against the transformer the preset renders with when a template names neither a loader nor a transformer: a modifier it cannot apply (`sharpen` for Glide, `mark` without Glide `watermarks`, `gam` with Imgix…) now fails the container build instead of the first page rendering the preset ([Presets](https://picasso-bundle.silarhi.dev/guides/presets/#checked-when-the-container-is-compiled)). Custom transformers join in by implementing the new `ModifierAwareTransformerInterface` ([Checking modifiers](https://picasso-bundle.silarhi.dev/transformers/custom/#checking-modifiers)).
 
