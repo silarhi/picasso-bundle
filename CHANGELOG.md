@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - Unreleased
+
+### Changed
+
+- The modifiers of a preset are checked when the container is compiled, against the transformer the preset renders with when a template names neither a loader nor a transformer: a modifier it cannot apply (`sharpen` for Glide, `mark` without Glide `watermarks`, `gam` with Imgix…) now fails the container build instead of the first page rendering the preset ([Presets](https://picasso-bundle.silarhi.dev/guides/presets/#checked-when-the-container-is-compiled)). Custom transformers join in by implementing the new `ModifierAwareTransformerInterface` ([Checking modifiers](https://picasso-bundle.silarhi.dev/transformers/custom/#checking-modifiers)).
+
 ## [2.9.1] - 2026-11-30
 
 ### Fixed
@@ -284,6 +290,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[2.10.0]: https://github.com/silarhi/picasso-bundle/compare/v2.9.1...HEAD
 [2.9.1]: https://github.com/silarhi/picasso-bundle/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/silarhi/picasso-bundle/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/silarhi/picasso-bundle/compare/v2.7.0...v2.8.0

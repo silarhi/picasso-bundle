@@ -67,7 +67,7 @@ use Throwable;
 /**
  * @phpstan-import-type TransformerContext from ImageTransformerInterface
  */
-final readonly class GlideTransformer implements LocalTransformerInterface, PurgableTransformerInterface
+final readonly class GlideTransformer implements LocalTransformerInterface, PurgableTransformerInterface, ModifierAwareTransformerInterface
 {
     /**
      * Glide params a transformation may set through its modifiers: every Glide
@@ -980,17 +980,32 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
         }
 
         foreach ($transformation->modifiers as $key => $value) {
-            $glide[$key] = $this->checkModifier($key, $value);
+            $glide[$key] = self::checkModifier($key, $value, $this->hasWatermarks, $this->isPublicCacheEnabled());
         }
 
         return $glide;
     }
 
     /**
+     * Checks modifiers as url() does. Options are the flags the bundle puts on the transformer's tag: "watermarks"
+     * (default true, so "mark*" is only refused when the transformer is known to have none) and "public_cache"
+     * (default false).
+     *
+     * @throws InvalidTransformationException When a modifier is not a Glide manipulation the bundle lets through,
+     *                                        or its value cannot be stored in a public-cache filename
+     */
+    public static function checkModifiers(array $modifiers, array $options = []): void
+    {
+        foreach ($modifiers as $key => $value) {
+            self::checkModifier($key, $value, false !== ($options['watermarks'] ?? true), true === ($options['public_cache'] ?? false));
+        }
+    }
+
+    /**
      * @throws InvalidTransformationException When the modifier is not a Glide manipulation the bundle lets through,
      *                                        or its value cannot be stored in a public-cache filename
      */
-    private function checkModifier(string $key, int|string $value): int|string
+    private static function checkModifier(string $key, int|string $value, bool $watermarks, bool $publicCache): int|string
     {
         if (in_array($key, self::OPTION_PARAMS, true)) {
             throw new InvalidTransformationException(sprintf('The "%s" modifier is set by its own option (width, height, format, quality, fit, blur, dpr): use the option instead.', $key));
@@ -1000,11 +1015,11 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
             throw new InvalidTransformationException(sprintf('Unknown Glide modifier "%s". Known modifiers: "%s".', $key, implode('", "', self::MODIFIERS)));
         }
 
-        if (!$this->hasWatermarks && str_starts_with($key, 'mark')) {
+        if (!$watermarks && str_starts_with($key, 'mark')) {
             throw new InvalidTransformationException(sprintf('The "%s" modifier needs watermarks: set the "watermarks" option of the Glide transformer to the directory or Flysystem storage holding them.', $key));
         }
 
-        if ($this->isPublicCacheEnabled() && 1 !== preg_match(self::PUBLIC_CACHE_VALUE, (string) $value)) {
+        if ($publicCache && 1 !== preg_match(self::PUBLIC_CACHE_VALUE, (string) $value)) {
             throw new InvalidTransformationException(sprintf('The "%s" modifier value "%s" cannot be stored in a public-cache filename: only letters, digits, ".", "_" and "-" can.', $key, $value));
         }
 

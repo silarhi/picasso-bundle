@@ -36,6 +36,7 @@ use Silarhi\PicassoBundle\Controller\LegacyUrlController;
 use Silarhi\PicassoBundle\DataCollector\CollectingImageHelper;
 use Silarhi\PicassoBundle\DataCollector\CollectingMetadataGuesser;
 use Silarhi\PicassoBundle\DataCollector\PicassoDataCollector;
+use Silarhi\PicassoBundle\DependencyInjection\PresetModifiersPass;
 use Silarhi\PicassoBundle\DependencyInjection\UrlAliasPass;
 use Silarhi\PicassoBundle\DependencyInjection\VichLoaderPass;
 use Silarhi\PicassoBundle\Dto\ImagePreset;
@@ -191,6 +192,9 @@ final class PicassoBundle extends AbstractBundle
                 $definition->replaceArgument(4, $privateLoaders);
             }
         });
+
+        // After the loader defaults above: a preset may render with its loader's default_transformer
+        $container->addCompilerPass(new PresetModifiersPass());
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -808,6 +812,10 @@ final class PicassoBundle extends AbstractBundle
                         throw new Exception\InvalidConfigurationException(sprintf('Transformer "%s" needs a "sign_key": Glide image URLs are signed with it, and anyone could forge them without one. Generate one with "php -r \'echo bin2hex(random_bytes(32)), PHP_EOL;\'", store it in an environment variable and set "sign_key: \'%%env(PICASSO_SIGN_KEY)%%\'".', $name));
                     }
 
+                    // Read by PresetModifiersPass, which checks preset modifiers without building the transformer
+                    $tag['watermarks'] = null !== $transformerConfig['watermarks'] && '' !== $transformerConfig['watermarks'];
+                    $tag['public_cache'] = $transformerConfig['public_cache']['enabled'];
+
                     $services->set('picasso.transformer.' . $name, GlideTransformer::class)
                         ->args([
                             service('router'),
@@ -1035,15 +1043,15 @@ final class PicassoBundle extends AbstractBundle
         $presets = [];
         foreach ($config['presets'] as $name => $preset) {
             $presets[$name] = inline_service(ImagePreset::class)->args([
-                $preset['width'],
-                $preset['height'],
-                $preset['sizes'],
-                $preset['quality'],
-                $preset['fit'],
-                $preset['placeholder'],
-                $preset['loader'],
-                $preset['transformer'],
-                $preset['modifiers'],
+                '$width' => $preset['width'],
+                '$height' => $preset['height'],
+                '$sizes' => $preset['sizes'],
+                '$quality' => $preset['quality'],
+                '$fit' => $preset['fit'],
+                '$placeholder' => $preset['placeholder'],
+                '$loader' => $preset['loader'],
+                '$transformer' => $preset['transformer'],
+                '$modifiers' => $preset['modifiers'],
             ]);
         }
         $services->set('picasso.preset_registry', PresetRegistry::class)

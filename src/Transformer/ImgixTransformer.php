@@ -36,7 +36,7 @@ use Throwable;
  *
  * @see https://docs.imgix.com/apis/rendering
  */
-final readonly class ImgixTransformer implements PurgableTransformerInterface
+final readonly class ImgixTransformer implements PurgableTransformerInterface, ModifierAwareTransformerInterface
 {
     private const PURGE_API_URL = 'https://api.imgix.com/api/v1/purge';
 
@@ -159,10 +159,22 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface
         }
 
         foreach ($transformation->modifiers as $key => $value) {
-            $imgix = [...$imgix, ...$this->mapModifier($key, $value)];
+            $imgix = [...$imgix, ...self::mapModifier($key, $value)];
         }
 
         return $imgix;
+    }
+
+    /**
+     * Checks modifiers as url() does. Imgix takes no option.
+     *
+     * @throws InvalidTransformationException When a modifier is set by an option, or Imgix has no equivalent
+     */
+    public static function checkModifiers(array $modifiers, array $options = []): void
+    {
+        foreach ($modifiers as $key => $value) {
+            self::mapModifier($key, $value);
+        }
     }
 
     /**
@@ -175,7 +187,7 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface
      *
      * @throws InvalidTransformationException When the modifier is set by an option, or Imgix has no equivalent
      */
-    private function mapModifier(string $key, int|string $value): array
+    private static function mapModifier(string $key, int|string $value): array
     {
         if (isset(self::MARK_PARAMS[$key])) {
             return [self::MARK_PARAMS[$key] => $value];
@@ -195,7 +207,7 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface
             },
             'flip' => ['flip' => 'both' === $string ? 'hv' : $string],
             // Glide: "width,height,x,y"; Imgix: "x,y,width,height"
-            'crop' => ['rect' => $this->mapCropRectangle($string)],
+            'crop' => ['rect' => self::mapCropRectangle($string)],
             'pixel' => ['px' => $value],
             'filt' => match ($string) {
                 'greyscale' => ['sat' => -100],
@@ -214,7 +226,7 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface
     /**
      * @throws InvalidTransformationException When the value is not "width,height,x,y"
      */
-    private function mapCropRectangle(string $rectangle): string
+    private static function mapCropRectangle(string $rectangle): string
     {
         $parts = explode(',', $rectangle);
         if (4 !== count($parts)) {
