@@ -53,8 +53,9 @@ Then name the preset where the image is rendered:
 | `loader`      | Loader name                                                     |
 | `transformer` | Transformer name                                                |
 | `modifiers`   | [Modifiers](/guides/modifiers/), e.g. `{ sharp: 10 }`           |
+| `formats`     | [Output formats](/guides/responsive-images/#formats), e.g. `[webp, png]` |
 
-`picasso_image_url()` and `imageUrl()` ignore `sizes` and `placeholder`, which only apply to a `<picture>`.
+`picasso_image_url()` and `imageUrl()` ignore `sizes`, `placeholder` and `formats`, which only apply to a `<picture>` (or an `image-set()`, for `formats`): give `imageUrl()` its one `format`.
 
 ## Overriding a preset
 

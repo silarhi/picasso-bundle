@@ -71,6 +71,7 @@ picasso:
         #     loader: ~
         #     transformer: ~
         #     modifiers: { sharp: 10 }
+        #     formats: ~         # e.g. [webp, png]: replaces the global formats
 
     # --- Web profiler data collector (dev only) ---
     collector: false # set to true to record image renders / URL generations in the Symfony toolbar
@@ -248,7 +249,7 @@ Whether a loaded image removes its placeholder with an inline `onload` handler.
 
 ### `presets`
 
-Named sets of rendering options (`width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `loader`, `transformer`, `modifiers`), applied with the `preset` option of the component, the Twig functions and `ImageHelperInterface`. Options given explicitly win. See [Presets](/guides/presets/).
+Named sets of rendering options (`width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `loader`, `transformer`, `modifiers`, `formats`), applied with the `preset` option of the component, the Twig functions and `ImageHelperInterface`. Options given explicitly win. See [Presets](/guides/presets/).
 
 ### `collector`
 

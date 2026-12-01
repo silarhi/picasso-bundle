@@ -44,7 +44,7 @@ use Symfony\Component\Config\FileLocator;
  *     transformers: array<string, TransformerConfig>,
  *     cache_control: CacheControlConfig,
  *     placeholder_onload: bool,
- *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>}>,
+ *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>}>,
  * }
  */
 class ConfigurationTest extends TestCase
@@ -108,6 +108,7 @@ class ConfigurationTest extends TestCase
             'loader' => null,
             'transformer' => null,
             'modifiers' => ['flip' => 'h', 'sharp' => 10],
+            'formats' => [],
         ], $config['presets']['card']);
         self::assertTrue($config['placeholder_onload']);
     }
@@ -118,6 +119,21 @@ class ConfigurationTest extends TestCase
         $this->expectExceptionMessageMatches('/"placeholder" of a preset must be a boolean or a placeholder name/');
 
         $this->processConfig(['presets' => ['card' => ['placeholder' => 3]]]);
+    }
+
+    public function testPresetFormats(): void
+    {
+        $config = $this->processConfig(['presets' => ['logo' => ['formats' => ['webp', 'png']]]]);
+
+        self::assertSame(['webp', 'png'], $config['presets']['logo']['formats']);
+    }
+
+    public function testPresetFormatsMustBeKnown(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/Invalid format.*bmp/');
+
+        $this->processConfig(['presets' => ['logo' => ['formats' => ['bmp']]]]);
     }
 
     public function testPresetModifiersMustBeIntegersOrStrings(): void

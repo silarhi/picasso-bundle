@@ -148,11 +148,11 @@ class CollectingImageHelperTest extends TestCase
         $collector = new PicassoDataCollector();
         $decorator = new CollectingImageHelper($inner, $collector, $this->createPipeline());
 
-        $result = $decorator->imageData(src: 'hero.jpg', width: 1920, height: 1080, route: 'document_image', routeParameters: ['id' => 42], modifiers: ['flip' => 'h'], preset: 'hero', artDirection: ['(max-width: 640px)' => ['width' => 640]]);
+        $result = $decorator->imageData(src: 'hero.jpg', width: 1920, height: 1080, route: 'document_image', routeParameters: ['id' => 42], modifiers: ['flip' => 'h'], preset: 'hero', artDirection: ['(max-width: 640px)' => ['width' => 640]], formats: ['png']);
 
         self::assertSame($renderData, $result);
-        self::assertSame(['document_image', ['id' => 42]], array_slice($forwarded, -5, 2), 'the route reaches the inner helper');
-        self::assertSame([['flip' => 'h'], 'hero', ['(max-width: 640px)' => ['width' => 640]]], array_slice($forwarded, -3), 'modifiers, preset and art direction reach the inner helper');
+        self::assertSame(['document_image', ['id' => 42]], array_slice($forwarded, -6, 2), 'the route reaches the inner helper');
+        self::assertSame([['flip' => 'h'], 'hero', ['(max-width: 640px)' => ['width' => 640]], ['png']], array_slice($forwarded, -4), 'modifiers, preset, art direction and formats reach the inner helper');
 
         $collector->collect(new Request(), new Response());
         $renders = $collector->getRenders();
@@ -173,7 +173,7 @@ class CollectingImageHelperTest extends TestCase
         $inner = $this->createMock(ImageHelperInterface::class);
         $inner->expects(self::once())
             ->method('imageSet')
-            ->with('hero.jpg', 300, 200, [1, 2, 3], null, null, 75, 'cover', ['flip' => 'h'], 1200, 800, true, ['ctx' => 1], 'document_image', ['id' => 42], 'card')
+            ->with('hero.jpg', 300, 200, [1, 2, 3], null, null, 75, 'cover', ['flip' => 'h'], 1200, 800, true, ['ctx' => 1], 'document_image', ['id' => 42], 'card', ['webp'])
             ->willReturn($imageSet);
 
         $collector = new PicassoDataCollector();
@@ -195,6 +195,7 @@ class CollectingImageHelperTest extends TestCase
             route: 'document_image',
             routeParameters: ['id' => 42],
             preset: 'card',
+            formats: ['webp'],
         );
 
         self::assertSame($imageSet, $result);

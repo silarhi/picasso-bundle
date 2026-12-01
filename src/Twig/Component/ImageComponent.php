@@ -93,6 +93,12 @@ class ImageComponent
      */
     public array $artDirection = [];
 
+    /**
+     * @var list<string>|null Output formats, in order of preference, replacing the configured ones (e.g. ['webp', 'png'] for
+     *                        a transparent logo): the last one is the <img>'s
+     */
+    public ?array $formats = null;
+
     // --- Computed state (set in PostMount, used by template) ---
 
     /** @internal */
@@ -143,6 +149,7 @@ class ImageComponent
             modifiers: $this->modifiers,
             preset: $this->preset,
             artDirection: $this->artDirection,
+            formats: $this->formats,
         );
 
         $this->placeholderUri = $data->placeholderUri;

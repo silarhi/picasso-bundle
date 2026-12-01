@@ -21,6 +21,7 @@ final readonly class ImagePreset
 {
     /**
      * @param array<string, int|string> $modifiers Merged under the modifiers given explicitly
+     * @param list<string>|null         $formats   Output formats replacing the configured ones
      */
     public function __construct(
         public ?int $width = null,
@@ -32,6 +33,7 @@ final readonly class ImagePreset
         public ?string $loader = null,
         public ?string $transformer = null,
         public array $modifiers = [],
+        public ?array $formats = null,
     ) {
     }
 }

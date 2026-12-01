@@ -38,7 +38,8 @@ All available parameters mirror the `<twig:Picasso:Image>` component:
 `src`, `width`, `height`, `sizes`, `sourceWidth`, `sourceHeight`, `loader`,
 `transformer`, `quality`, `fit`, `placeholder`, `placeholderData`, `priority`,
 `loading`, `fetchPriority`, `unoptimized`, `resolveMetadata`, `context`,
-`attributes`, `route`, `routeParameters`, `preset`, `modifiers`, `artDirection`.
+`attributes`, `route`, `routeParameters`, `preset`, `modifiers`, `artDirection`,
+`formats`.
 
 See [Component Properties](/reference/component/#properties) for the full reference.
 
@@ -118,6 +119,7 @@ Returns a CSS `image-set()` of the image, one candidate per configured format an
 | `width`           | `int`       | Width in CSS pixels (auto-detected from the source)                |
 | `height`          | `int`       | Height in CSS pixels (follows the source ratio when omitted)       |
 | `densities`       | `list<int>` | Pixel densities of the candidates, default `[1, 2]`                |
+| `formats`         | `list<string>` | Formats of the candidates, replacing the configured ones           |
 | `quality`, `fit`, `modifiers`, `loader`, `transformer`, `sourceWidth`, `sourceHeight`, `resolveMetadata`, `context`, `route`, `routeParameters`, `preset` | | As for `picasso_image_url()` and the component |
 
 See [Background images](/guides/background-images/).

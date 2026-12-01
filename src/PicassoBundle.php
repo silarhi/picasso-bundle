@@ -100,7 +100,7 @@ use Vich\UploaderBundle\Storage\StorageInterface as VichStorageInterface;
 
 final class PicassoBundle extends AbstractBundle
 {
-    private const ALLOWED_FORMATS = ['avif', 'webp', 'jpg', 'jpeg', 'pjpg', 'png', 'gif'];
+    private const ALLOWED_FORMATS = ImageHelper::FORMATS;
 
     public function build(ContainerBuilder $container): void
     {
@@ -379,6 +379,15 @@ final class PicassoBundle extends AbstractBundle
                                     ->end()
                                 ->end()
                             ->end()
+                            ->arrayNode('formats')
+                                ->info('Output formats replacing the global "formats" (e.g. [webp, png] for transparent logos): the last one is the <img>\'s.')
+                                ->scalarPrototype()
+                                    ->validate()
+                                        ->ifNotInArray($allowedFormats)
+                                        ->thenInvalid('Invalid format "%s". Allowed: ' . implode(', ', $allowedFormats))
+                                    ->end()
+                                ->end()
+                            ->end()
                         ->end()
                     ->end()
                 ->end()
@@ -565,7 +574,7 @@ final class PicassoBundle extends AbstractBundle
          *     formats: list<string>,
          *     default_quality: int|null,
          *     default_fit: string,
-         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>}>,
+         *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>}>,
          *     placeholders: array<string, array{enabled: bool, type: string|null, size: int, blur: int|null, quality: int|null, fit: string|null, format: string|null, components_x: int, components_y: int, driver: string, service: string|null}>,
          *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
          *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
@@ -1052,6 +1061,7 @@ final class PicassoBundle extends AbstractBundle
                 '$loader' => $preset['loader'],
                 '$transformer' => $preset['transformer'],
                 '$modifiers' => $preset['modifiers'],
+                '$formats' => [] !== $preset['formats'] ? $preset['formats'] : null,
             ]);
         }
         $services->set('picasso.preset_registry', PresetRegistry::class)

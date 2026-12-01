@@ -62,6 +62,10 @@ class AuthoringKernel extends AbstractPicassoKernel
                     'transformer' => 'imgix',
                     'width' => 40,
                 ],
+                'logo' => [
+                    'width' => 40,
+                    'formats' => ['webp', 'png'],
+                ],
             ],
             'loaders' => [
                 'filesystem' => [

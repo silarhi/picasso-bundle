@@ -17,6 +17,7 @@ use function assert;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Link\LinkInterface;
+use Silarhi\PicassoBundle\Dto\ImageSource;
 use Silarhi\PicassoBundle\Exception\InvalidTransformationException;
 use Silarhi\PicassoBundle\Exception\PresetNotFoundException;
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
@@ -78,7 +79,7 @@ class AuthoringFeaturesTest extends KernelTestCase
     public function testUnknownPresetFails(): void
     {
         $this->expectException(PresetNotFoundException::class);
-        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote".');
+        $this->expectExceptionMessage('Preset "nope" not found. Available: "card", "hero", "square", "remote", "logo".');
 
         $this->helper()->imageUrl('photo.jpg', preset: 'nope');
     }
@@ -110,6 +111,80 @@ class AuthoringFeaturesTest extends KernelTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/png', $response->headers->get('Content-Type'));
+    }
+
+    // --- Formats ---
+
+    public function testComponentTakesFormats(): void
+    {
+        $html = $this->render('<twig:Picasso:Image src="photo.jpg" width="40" formats="{{ [\'avif\', \'png\'] }}" alt="Logo" />');
+
+        self::assertMatchesRegularExpression('#<source\s+type="image/avif"\s+srcset="[^"]+fm=avif#', $html);
+        self::assertStringNotContainsString('image/webp', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="/image/glide/filesystem/photo\.jpg\?w=40&amp;h=20&amp;fm=png&amp;#', $html);
+    }
+
+    public function testASingleFormatRendersAnImgOnly(): void
+    {
+        $html = $this->render("{{ picasso_image(src='photo.jpg', width=40, formats=['png'], attributes={alt: 'Logo'}) }}");
+
+        self::assertStringNotContainsString('<picture>', $html);
+        self::assertStringNotContainsString('<source', $html);
+        self::assertMatchesRegularExpression('#<img\s+src="[^"]+fm=png[^"]*"\s+srcset="[^"]+fm=png#', $html);
+    }
+
+    public function testPresetFormats(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'logo');
+
+        self::assertCount(1, $data->sources);
+        self::assertSame('image/webp', $data->sources[0]->type);
+        self::assertStringContainsString('fm=png', (string) $data->fallbackSrc);
+    }
+
+    public function testExplicitFormatsWinOverThePreset(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', preset: 'logo', formats: ['gif']);
+
+        self::assertSame([], $data->sources);
+        self::assertStringContainsString('fm=gif', (string) $data->fallbackSrc);
+    }
+
+    public function testArtDirectedSourcesTakeTheFormatsOfTheImage(): void
+    {
+        $data = $this->helper()->imageData(src: 'photo.jpg', width: 40, artDirection: ['(max-width: 640px)' => ['width' => 20]], formats: ['avif', 'png']);
+
+        self::assertSame(['image/avif', 'image/png', 'image/avif'], array_map(static fn (ImageSource $source): string => $source->type, $data->sources));
+    }
+
+    public function testImageSetTakesFormats(): void
+    {
+        $css = $this->helper()->imageSet(src: 'photo.jpg', width: 40, densities: [1], formats: ['png']);
+
+        self::assertMatchesRegularExpression("#^image-set\\(url\\('[^']+fm=png[^']+'\\) 1x type\\('image/png'\\)\\)$#", $css);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>, string}>
+     */
+    public static function provideInvalidFormats(): iterable
+    {
+        yield 'unknown format' => [['webp', 'bmp'], 'Unknown format "bmp" in "formats". Known formats: "avif", "webp", "jpg", "jpeg", "pjpg", "png", "gif".'];
+        yield 'not a string' => [[42], 'Unknown format int in "formats".'];
+        yield 'empty' => [[], '"formats" must be a non-empty list of formats'];
+        yield 'not a list' => [['a' => 'webp'], '"formats" must be a non-empty list of formats'];
+    }
+
+    /**
+     * @param array<mixed> $formats
+     */
+    #[DataProvider('provideInvalidFormats')]
+    public function testInvalidFormatsFail(array $formats, string $message): void
+    {
+        $this->expectException(InvalidTransformationException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->helper()->imageData(src: 'photo.jpg', formats: $formats); // @phpstan-ignore argument.type
     }
 
     // --- Art direction ---
