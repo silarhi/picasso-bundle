@@ -2,7 +2,7 @@
 title: 'Twig functions'
 description: 'picasso_image(), picasso_image_url(), picasso_image_data(), picasso_image_set() and picasso_placeholder_script().'
 sidebar:
-    order: 2
+    order: 3
 ---
 
 - **`picasso_image()`** — renders a full responsive `<picture>` element (same
