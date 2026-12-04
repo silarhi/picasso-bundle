@@ -35,7 +35,9 @@ picasso:
         filesystem:
             paths: ['%kernel.project_dir%/public/uploads', '%kernel.project_dir%/assets/images']
         vich: ~ # every VichUploader mapping
+```
 
+```yaml
 # 2.0
 picasso:
     loaders:
