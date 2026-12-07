@@ -1,0 +1,236 @@
+---
+title: Services and extension points
+description: The services to inject, and the interfaces, tags and attributes to extend or decorate the bundle.
+sidebar:
+    order: 5
+---
+
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+The services of the bundle are private: inject them with the class or interface they are autowired by, rather than
+fetching them from the container. Only the image controller, `picasso.controller.image`, is public, for the
+[route](/reference/routes/). Service IDs starting with a dot are internal: don't rely on them.
+
+## Services to inject
+
+| Service ID                     | Autowired by                                  | Use it to                                                                                               |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `picasso.image_helper`         | `ImageHelperInterface`, `ImageHelper`         | Generate an image URL, the render data of a `<picture>` or an `image-set()` ([JSON API](/guides/json-api/)) |
+| `picasso.pipeline`             | `ImagePipeline`                               | Load an image, generate one URL, [purge](/guides/cache-purge/#programmatic-usage) its cached variants  |
+| `picasso.image_server`         | `ImageServer`                                 | <Since version="2.2" /> Serve images from your own routes ([Private images](/guides/private-images/))   |
+| `picasso.loader_registry`      | `LoaderRegistry`                              | Get a loader by name, read its `default_transformer`, `default_placeholder` and `private` settings      |
+| `picasso.transformer_registry` | `TransformerRegistry`                         | Get a transformer by name                                                                               |
+| `picasso.placeholder_registry` | `PlaceholderRegistry`                         | Get a placeholder by name                                                                               |
+| `picasso.preset_registry`      | `PresetRegistry`                              | <Since version="2.8" /> Read the configured [presets](/guides/presets/)                                 |
+| `picasso.srcset_generator`     | `SrcsetGenerator`                             | Build the `srcset` of an image in one format                                                            |
+| `picasso.metadata_guesser`     | `MetadataGuesserInterface`, `MetadataGuesser` | Read the dimensions and the MIME type of an image stream, cached in the [`cache`](/reference/configuration/#cache) pool |
+| `picasso.url_aliases`          |                                               | The [URL aliases](/reference/routes/#url-aliases) of the loaders and transformers                      |
+
+These classes and interfaces live in the `Silarhi\PicassoBundle\Service` namespace.
+
+:::caution
+Type-hint `ImageHelperInterface` and `MetadataGuesserInterface`, not `ImageHelper` and `MetadataGuesser`: with
+[`collector: true`](/reference/configuration/#collector), both services are decorators implementing the interface.
+:::
+
+```php
+// src/Controller/ProductImageController.php
+namespace App\Controller;
+
+use Silarhi\PicassoBundle\Service\ImageHelperInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class ProductImageController
+{
+    #[Route('/api/products/{id}/image', name: 'api_product_image')]
+    public function __invoke(int $id, ImageHelperInterface $imageHelper): JsonResponse
+    {
+        return new JsonResponse($imageHelper->imageData(src: sprintf('products/%d.jpg', $id), width: 600, sizes: '100vw'));
+    }
+}
+```
+
+## Loaders, transformers and placeholders
+
+Each entry of the configuration is a service, named after its key:
+
+| Service ID                   | Created for                       | Default alias                                                     |
+| ---------------------------- | --------------------------------- | ----------------------------------------------------------------- |
+| `picasso.loader.<name>`      | Each entry of `picasso.loaders`      | `picasso.default_loader`, and `ImageLoaderInterface` for autowiring      |
+| `picasso.transformer.<name>` | Each entry of `picasso.transformers` | `picasso.default_transformer`, and `ImageTransformerInterface` for autowiring |
+| `picasso.placeholder.<name>` | Each entry of `picasso.placeholders` | `picasso.default_placeholder`, and `PlaceholderInterface` for autowiring |
+
+The default aliases point at the `default_loader`, `default_transformer` and `default_placeholder`, or at the only
+entry when there is one; they are not defined otherwise. A `type: service` transformer or placeholder is a child
+definition of the service it names.
+
+Loaders, transformers and placeholders registered with an [attribute](#tags-and-attributes) keep their own service ID
+(their class name, with the default `config/services.yaml`); the bundle finds them by name through the registries.
+
+Some features add services of their own:
+
+| Service ID                      | Registered when                                    | What it is                                                         |
+| ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `picasso.controller.image`      | Always                                             | `Silarhi\PicassoBundle\Controller\ImageController`, the controller of the `picasso_image` route |
+| `picasso.deferred_cache_writer` | A Glide transformer sets `defer_cache_write`       | Uploads the variants rendered on a miss on `kernel.terminate` (internal class) |
+| `picasso.imagine.<name>`        | A placeholder has `type: blurhash`                 | The Imagine instance (GD or Imagick) of that placeholder           |
+| `picasso.data_collector`        | `collector: true`                                  | The web profiler data collector                                    |
+
+## Tags and attributes
+
+Register a class of your own as a loader, a transformer or a placeholder with an attribute: with
+[autoconfiguration](https://symfony.com/doc/current/service_container.html#the-autoconfigure-option) on, the
+attribute adds the tag. Without it, tag the service yourself: the tag attributes are the same, in `snake_case`.
+
+### `picasso.loader`
+
+`Silarhi\PicassoBundle\Attribute\AsImageLoader`, for a class implementing
+[`ImageLoaderInterface`](#loaders-and-sources):
+
+| Attribute argument   | Tag attribute         | Description                                                                                                 |
+| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `name`               | `key`                 | Loader name, as templates and the configuration name it. Required                                          |
+| `defaultPlaceholder` | `default_placeholder` | Placeholder of this loader's images, instead of the global `default_placeholder`                           |
+| `defaultTransformer` | `default_transformer` | Transformer of this loader's images, instead of the global `default_transformer`                           |
+| `resolveMetadata`    | `resolve_metadata`    | Whether `load()` is asked for the image dimensions; `null` inherits the global `resolve_metadata`           |
+| `urlAlias`           | `url_alias`           | Name of the loader in image URLs ([URL aliases](/reference/routes/#url-aliases))                            |
+| `private`            | `private`             | <Since version="2.2" /> Only your own routes serve its images ([Private images](/guides/private-images/))  |
+
+```yaml
+# config/services.yaml
+services:
+    # ...
+
+    App\Image\ProductPhotoLoader:
+        tags:
+            - { name: picasso.loader, key: product_photos, default_transformer: imgix }
+```
+
+### `picasso.transformer`
+
+`Silarhi\PicassoBundle\Attribute\AsImageTransformer`, for a class implementing
+[`ImageTransformerInterface`](#transformers):
+
+| Attribute argument | Tag attribute | Description                                                                       |
+| ------------------ | ------------- | --------------------------------------------------------------------------------- |
+| `name`             | `key`         | Transformer name. Required                                                        |
+| `urlAlias`         | `url_alias`   | Name of the transformer in image URLs ([URL aliases](/reference/routes/#url-aliases)) |
+
+The bundle passes the attributes of this tag to
+[`ModifierAwareTransformerInterface::checkModifiers()`](#transformers) as `$options`. The tag of a Glide transformer
+also carries `watermarks` and `public_cache`, whether these options are set.
+
+### `picasso.placeholder`
+
+`Silarhi\PicassoBundle\Attribute\AsPlaceholder`, for a class implementing [`PlaceholderInterface`](#placeholders):
+
+| Attribute argument | Tag attribute | Description                |
+| ------------------ | ------------- | -------------------------- |
+| `name`             | `key`         | Placeholder name. Required |
+
+## Interfaces
+
+### Loaders and sources
+
+| Interface                                              | Methods                                                                    | Implemented by                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Silarhi\PicassoBundle\Loader\ImageLoaderInterface`    | `load(ImageReference $reference, bool $withMetadata = false): Image`       | `ChainLoader`, and every servable loader                                                               |
+| `Silarhi\PicassoBundle\Loader\ServableLoaderInterface` | `getSource(): ImageSourceInterface`, on top of `load()`                    | `FilesystemLoader`, `FlysystemLoader`, `VichUploaderLoader`, `UrlLoader`, `AssetMapperLoader`          |
+| `Silarhi\PicassoBundle\Source\ImageSourceInterface`    | `exists(string $path): bool`, `readStream(string $path)` (a resource)      | `LocalImageSource`, `FlysystemImageSource`, `HttpImageSource`, `AssetMapperImageSource`                |
+
+Implement `ServableLoaderInterface` when local transformers (Glide) must serve the loader's images: they read the
+originals from the one source `getSource()` returns. `readStream()` throws an `ImageNotFoundException` for a missing
+file. Both methods of a source throw an `ImageSourceUnavailableException` when the storage cannot answer right now,
+which the image route turns into a `503`. See [Custom loader](/sources/custom/).
+
+### Transformers
+
+| Interface                                                                | Methods                                                                                              | Implemented by    |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| `Silarhi\PicassoBundle\Transformer\ImageTransformerInterface`            | `url(Image $image, ImageTransformation $transformation, array $context = []): string`                | Every transformer |
+| `Silarhi\PicassoBundle\Transformer\LocalTransformerInterface`            | `serve(ServableLoaderInterface $loader, string $path, Request $request, array $context = []): Response` | Glide          |
+| `Silarhi\PicassoBundle\Transformer\PurgableTransformerInterface`         | `purge(string $path, array $context = []): void`                                                      | Glide, Imgix      |
+| `Silarhi\PicassoBundle\Transformer\FormatNegotiatingTransformerInterface` | <Since version="2.10" /> `negotiatesFormat(): bool`                                                 | Imgix             |
+| `Silarhi\PicassoBundle\Transformer\ModifierAwareTransformerInterface`    | <Since version="2.10" /> `static checkModifiers(array $modifiers, array $options = []): void`        | Glide, Imgix      |
+
+The `$context` of `url()` holds the `loader` and `transformer` names, and `route` and `route_parameters` when the
+image is rendered with a [route](/guides/private-images/). The other interfaces extend `ImageTransformerInterface`.
+
+- `serve()` throws an `ImageNotFoundException` for a missing source or a wrong signature, an
+  `UndecodableImageException` for a source it cannot decode, and an `ImageSourceUnavailableException` when the
+  source cannot be read right now.
+- `purge()` throws a `PurgeException` when the cache cannot be cleared.
+- `checkModifiers()` throws an `InvalidTransformationException` for a modifier the transformer cannot apply. The bundle
+  calls it when the container is compiled, for the [presets](/guides/presets/#checked-when-the-container-is-compiled).
+
+See [Custom transformer](/transformers/custom/).
+
+### Placeholders
+
+| Interface                                                | Methods                                                                                    | Implemented by                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `Silarhi\PicassoBundle\Placeholder\PlaceholderInterface` | `generate(Image $image, ImageTransformation $transformation, array $context = []): string` | `TransformerPlaceholder`, `BlurHashPlaceholder` |
+
+`generate()` returns a data URI or a URL. See [Your own placeholder](/guides/placeholders/#your-own-placeholder).
+
+### Rendering services
+
+| Interface                                                | Methods                                       | Service                    |
+| -------------------------------------------------------- | --------------------------------------------- | -------------------------- |
+| `Silarhi\PicassoBundle\Service\ImageHelperInterface`     | `imageUrl()`, `imageData()`, `imageSet()`     | `picasso.image_helper`     |
+| `Silarhi\PicassoBundle\Service\MetadataGuesserInterface` | `guess(mixed $stream, ?string $identifier = null): array` | `picasso.metadata_guesser` |
+
+`guess()` returns an array with `width`, `height` and `mimeType` keys, each `null` when it cannot be read. `$stream`
+is a resource, or a closure returning one: a cached guess never calls it.
+
+:::caution
+`ImageHelperInterface` gets new optional parameters in minor releases (2.2, 2.8 and 2.10 did). A class implementing
+it, such as a decorator, must add them: see [Upgrading](/upgrade/from-1x/#upgrading-within-2x).
+:::
+
+## Decorating a service
+
+[Decorate](https://symfony.com/doc/current/service_container/service_decoration.html) a service by its ID. The
+decorator must implement every interface of the service it replaces: a decorator of a Glide transformer that does not
+implement `LocalTransformerInterface` makes the image route answer `404` for it.
+
+```php
+// src/Image/LoggingMetadataGuesser.php
+namespace App\Image;
+
+use Psr\Log\LoggerInterface;
+use Silarhi\PicassoBundle\Service\MetadataGuesserInterface;
+use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+
+#[AsDecorator('picasso.metadata_guesser')]
+final class LoggingMetadataGuesser implements MetadataGuesserInterface
+{
+    public function __construct(
+        #[AutowireDecorated] private MetadataGuesserInterface $inner,
+        private LoggerInterface $logger,
+    ) {
+    }
+
+    public function guess(mixed $stream, ?string $identifier = null): array
+    {
+        $metadata = $this->inner->guess($stream, $identifier);
+        if (null === $metadata['width']) {
+            $this->logger->warning('The dimensions of image "{image}" cannot be read.', ['image' => $identifier]);
+        }
+
+        return $metadata;
+    }
+}
+```
+
+## Events
+
+The bundle dispatches no event of its own. It listens to `kernel.terminate`, to upload the variants of
+`defer_cache_write` after the response is sent, and resets the url loaders and the deferred writer on `kernel.reset`
+in long-running workers.
+
+Each [1.x URL](/upgrade/from-1x/#1x-urls) it redirects triggers a deprecation.
+
+See also the [console commands](/reference/commands/) and the [exceptions](/reference/exceptions/).

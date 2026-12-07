@@ -5,15 +5,18 @@ sidebar:
     order: 1
 ---
 
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
 The `<twig:Picasso:Image>` component renders a responsive `<picture>` element with a `<source>` tag for each configured format and a fallback `<img>` with a full srcset.
 
 ```twig
+{# templates/home/index.html.twig #}
 <twig:Picasso:Image
     src="photo.jpg"
     width="800"
     height="600"
     sizes="(max-width: 768px) 100vw, 800px"
-    alt="A beautiful landscape"
+    alt="A mountain lake at sunrise"
 />
 ```
 
@@ -39,22 +42,23 @@ The `<twig:Picasso:Image>` component renders a responsive `<picture>` element wi
 | `unoptimized`     | `bool`         | false   | Serve original image without transformation                          |
 | `resolveMetadata` | `bool`         | —       | Override metadata resolution (see [below](/reference/component/#metadata-resolution))     |
 | `context`         | `array`        | `[]`    | Extra context for the loader (e.g. Vich)                             |
-| `route`           | `string`       | —       | Your route serving the image (see [Private Images](/guides/private-images/)) |
-| `routeParameters` | `array`        | `[]`    | Parameters of that route                                             |
-| `preset`          | `string`       | —       | Named [preset](/guides/presets/) filling the props not given          |
-| `modifiers`       | `array`        | `[]`    | [Modifiers](/guides/modifiers/) in Glide's vocabulary (`{flip: 'h'}`) |
-| `artDirection`    | `array`        | `[]`    | [Art-directed sources](/guides/art-direction/) by media query         |
-| `layout`          | `string`       | —       | [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
-| `formats`         | `list<string>` | —       | [Output formats](/guides/responsive-images/#formats) replacing the configured ones (`['webp', 'png']`) |
+| `route`           | `string`       | —       | <Since version="2.2" /> Your route serving the image (see [Private images](/guides/private-images/)) |
+| `routeParameters` | `array`        | `[]`    | <Since version="2.2" /> Parameters of that route                     |
+| `preset`          | `string`       | —       | <Since version="2.8" /> Named [preset](/guides/presets/) filling the props not given |
+| `modifiers`       | `array`        | `[]`    | <Since version="2.8" /> [Modifiers](/guides/modifiers/) in Glide's vocabulary (`{flip: 'h'}`) |
+| `artDirection`    | `array`        | `[]`    | <Since version="2.8" /> [Art-directed sources](/guides/art-direction/) by media query |
+| `layout`          | `string`       | —       | <Since version="2.10" /> [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
+| `formats`         | `list<string>` | —       | <Since version="2.10" /> [Output formats](/guides/responsive-images/#formats) replacing the configured ones (`['webp', 'png']`) |
 
-### Automatic Dimension Detection
+### Automatic dimension detection
 
 When `width` and `height` are not provided, PicassoBundle can
 detect them from the image stream. You can also provide `sourceWidth`
 and `sourceHeight` to skip detection entirely, which is useful for
-performance when you already know the image dimensions:
+performance when the image dimensions are known:
 
 ```twig
+{# templates/article/show.html.twig #}
 {# Auto-detected dimensions (requires resolve_metadata enabled) #}
 <twig:Picasso:Image src="photo.jpg" sizes="100vw" alt="Photo" />
 
@@ -65,11 +69,11 @@ performance when you already know the image dimensions:
 The component also preserves aspect ratio when only one display dimension is provided:
 
 ```twig
-{# height is calculated automatically from the source aspect ratio #}
+{# The height follows the source aspect ratio #}
 <twig:Picasso:Image src="photo.jpg" width="800" sizes="100vw" alt="Photo" />
 ```
 
-### Metadata Resolution
+### Metadata resolution
 
 To reduce **Cumulative Layout Shift (CLS)**, `width` and `height`
 attributes are only rendered in the HTML when **both** are available.
@@ -87,6 +91,7 @@ controlled at three levels, with this precedence: **runtime > per-loader > globa
 | Runtime    | `resolveMetadata`  | `null` (inherit per-loader/global)                              |
 
 ```twig
+{# templates/article/show.html.twig #}
 {# Force metadata resolution for this image, regardless of config #}
 <twig:Picasso:Image src="photo.jpg" resolveMetadata="{{ true }}" width="800" sizes="100vw" alt="Photo" />
 
@@ -107,11 +112,12 @@ dimensions skips the read.
 In responsive mode (`sizes`), every `srcset` candidate keeps the aspect ratio
 of the given `width` and `height`, like the fallback `src`.
 
-### Extra HTML Attributes
+### Extra HTML attributes
 
-The component forwards any extra attributes to the inner `<img>` tag. The `<img>` gets `decoding="async"` unless a `decoding` attribute is given:
+The component forwards any extra attributes to the inner `<img>` tag:
 
 ```twig
+{# templates/article/show.html.twig #}
 <twig:Picasso:Image
     src="photo.jpg"
     width="400"
@@ -123,7 +129,11 @@ The component forwards any extra attributes to the inner `<img>` tag. The `<img>
 />
 ```
 
-### Unoptimized Mode
+:::note[Changed in 2.8]
+The `<img>` gets `decoding="async"`, unless a `decoding` attribute is given.
+:::
+
+### Unoptimized mode
 
 Use `unoptimized` to serve the image as-is, without any transformation. The `src` value is passed directly to the `<img>` tag:
 

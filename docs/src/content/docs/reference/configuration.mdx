@@ -1,0 +1,440 @@
+---
+title: 'Configuration'
+description: 'Every option of the picasso configuration, with its type, its default value and what it does.'
+sidebar:
+    order: 2
+---
+
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+## Minimal configuration
+
+With one loader and one transformer, both are the defaults: there is no `default_loader` nor `default_transformer`
+to set.
+
+```yaml
+# config/packages/picasso.yaml
+picasso:
+    loaders:
+        filesystem:
+            path: '%kernel.project_dir%/public/uploads'
+    transformers:
+        glide:
+            sign_key: '%env(PICASSO_SIGN_KEY)%'
+```
+
+## Full default configuration
+
+Every option, with its default value. The entries under `presets`, `placeholders`, `loaders` and `transformers` are
+examples: there is none by default.
+
+```yaml
+# config/packages/picasso.yaml
+picasso:
+    # --- Defaults (auto-detected when only one of each type is configured) ---
+    default_loader: ~
+    default_transformer: ~
+    default_placeholder: ~
+
+    # --- Responsive breakpoints ---
+    device_sizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840]
+    image_sizes: [16, 32, 48, 64, 96, 128, 256, 384]
+
+    # --- Output formats (last entry is the <img> fallback) ---
+    formats: [avif, webp, jpg]
+
+    # --- Image quality & fit ---
+    default_quality: 75 # 1–100
+    default_fit: contain # contain | cover | crop | fill
+    default_layout: ~ # fixed | constrained | full-width: sizes, srcset and style derived from the width
+
+    # --- Metadata resolution ---
+    resolve_metadata: false # Whether to auto-detect image dimensions from source (default: false)
+
+    # --- Metadata cache ---
+    cache: true # true = cache.app, false = disabled, or a PSR-6 service ID
+
+    # --- HTTP cache headers of the images served by the bundle controller (Glide) ---
+    cache_control:
+        max_age: 31536000 # seconds a served image may be cached; null keeps the transformer's headers
+        immutable: true # served images never change meaning, so caches need not revalidate them
+        error_max_age: ~ # seconds a 404 may be cached by clients and CDNs (null: not cacheable)
+
+    # --- Preload of priority images (needs symfony/web-link) ---
+    preload: true # adds a Link: rel=preload header for every priority image
+
+    # --- Placeholder removal: false under a CSP forbidding inline handlers (see Placeholders) ---
+    placeholder_onload: true
+
+    # --- Presets: named sets of rendering options (see Presets) ---
+    presets:
+        # card:
+        #     width: 400
+        #     height: 300
+        #     sizes: '(max-width: 768px) 100vw, 400px'
+        #     quality: ~
+        #     fit: cover
+        #     placeholder: ~     # true | false | a placeholder name
+        #     loader: ~
+        #     transformer: ~
+        #     modifiers: { sharp: 10 }
+        #     formats: ~         # e.g. [webp, png]: replaces the global formats
+        #     layout: ~          # fixed | constrained | full-width
+
+    # --- Web profiler data collector (dev only) ---
+    collector: false # set to true to record image renders / URL generations in the Symfony toolbar
+
+    # --- Placeholders (none by default: each entry below is an opt-in example) ---
+    placeholders:
+        blur:
+            enabled: true # false skips this entry without removing it
+            type: transformer # transformer | blurhash | service; inferred only when the key is one of them
+            size: 10 # tiny image width/height in px
+            blur: 5 # blur radius (null disables blur)
+            quality: 30 # quality of the blur image (1–100, null uses the transformer default)
+            fit: crop # fit mode of the blur image (null uses the transformer default)
+            format: jpg # format of the blur image (null uses the transformer default)
+
+        # blurhash:
+        #     type: blurhash
+        #     components_x: 4    # horizontal components (1–9)
+        #     components_y: 3    # vertical components (1–9)
+        #     size: 10           # decoded placeholder image size in px
+        #     driver: gd         # gd | imagick
+
+        # my_placeholder:
+        #     type: service
+        #     service: 'App\Image\MyPlaceholder'
+
+    # --- Loaders ---
+    loaders:
+        filesystem:
+            enabled: true # false skips this loader without removing it
+            type: filesystem # inferred from key name
+            path: '%kernel.project_dir%/public/uploads' # one directory per loader
+            # resolve_metadata: ~  # auto-set to true for filesystem loaders
+            # url_alias: ~  # name of this loader in image URLs (see Routes)
+            # default_placeholder: ~  # overrides the global default_placeholder for this loader
+            # default_transformer: ~  # overrides the global default_transformer for this loader
+            # private: false  # true: only your own routes serve its images (see Private Images)
+
+        # my_flysystem:
+        #     type: flysystem
+        #     storage: 'default.storage'
+        #     resolve_metadata: ~  # inherits from global (false)
+
+        # product_image:
+        #     type: vich
+        #     mapping: ~  # VichUploader mapping; defaults to the loader name, or to the only mapping
+
+        # url:
+        #     type: url
+        #     http_client: ~       # optional: custom PSR-18 HTTP client service ID
+        #     request_factory: ~   # optional: custom PSR-17 request factory service ID
+        #     allowed_hosts: []    # hosts Glide may fetch images from ("*.example.com" for subdomains); empty: any host
+        #     resolve_metadata: ~  # inherits from global (false)
+
+        # asset_mapper:
+        #     type: asset_mapper   # inferred from key name; reads images by AssetMapper logical path
+        #     resolve_metadata: ~  # auto-set to true for asset_mapper loaders
+
+        # images:
+        #     type: chain
+        #     loaders: [filesystem, my_flysystem]  # tried in order: each image uses the first loader holding it
+
+    # --- Transformers ---
+    transformers:
+        glide:
+            enabled: true # false skips this transformer without removing it
+            type: glide # inferred from key name
+            sign_key: ~ # required: a secret (32+ random bytes recommended), or a list to rotate keys like Symfony's secrets (the first signs, all verify), e.g. ['%env(PICASSO_SIGN_KEY)%', '%env(PICASSO_PREVIOUS_SIGN_KEY)%']
+            cache: '%kernel.project_dir%/var/glide-cache' # local path OR a Flysystem storage name (e.g. 'thumbs.storage')
+            driver: gd # gd | imagick | vips
+            max_image_size: ~ # optional max pixel count
+            watermarks: ~ # directory OR Flysystem storage name holding the images the "mark" modifier names
+            base_url: ~ # optional scheme + host prepended to image URLs, e.g. a CDN
+            defer_cache_write: false # store a cache miss after the response is sent
+            url_alias: ~ # name of this transformer in image URLs (see Routes)
+            lock:
+                enabled: false # render a missing variant once, however many requests ask for it (symfony/lock)
+                factory: lock.factory # LockFactory service ID
+                ttl: 30 # seconds a lock outlives a renderer that crashed
+                wait: 10 # seconds a miss waits for a render in progress before rendering the variant itself
+            public_cache:
+                enabled: false # serve transformed images from public directory
+                prefix: '' # path prepended to cache keys so they mirror the URL path
+
+        # imgix:
+        #     type: imgix
+        #     base_url: ~      # e.g. https://my-source.imgix.net
+        #     sign_key: ~      # optional signing token (any length)
+        #     api_key: ~       # optional API key for cache purge
+        #     http_client: ~   # PSR-18 HTTP client service ID for purge
+        #     request_factory: ~ # PSR-17 request factory service ID for purge
+        #     stream_factory: ~  # PSR-17 stream factory service ID for purge
+        #     auto_format: false # let Imgix pick the format from the browser: a plain <img>, no <source> per format
+
+        # my_transformer:
+        #     type: service
+        #     service: 'App\Image\MyTransformer'
+```
+
+## Root options
+
+| Option                | Type           | Default                                       | Description                                                                                       |
+| --------------------- | -------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `default_loader`      | `?string`      | `null`                                        | Loader of the images that name none. `null`: the only loader, if there is one                    |
+| `default_transformer` | `?string`      | `null`                                        | Transformer of the images whose loader sets none. `null`: the only transformer, if there is one  |
+| `default_placeholder` | `?string`      | `null`                                        | Placeholder of the images whose loader sets none. `null`: the only placeholder, if there is one  |
+| `device_sizes`        | `list<int>`    | `[640, 750, 828, 1080, 1200, 1920, 2048, 3840]` | [Widths of responsive images](#device_sizes-and-image_sizes)                                    |
+| `image_sizes`         | `list<int>`    | `[16, 32, 48, 64, 96, 128, 256, 384]`         | [Widths of small images](#device_sizes-and-image_sizes)                                           |
+| `formats`             | `list<string>` | `[avif, webp, jpg]`                           | [Output formats](#formats), in order of preference                                                |
+| `default_quality`     | `?int`         | `75`                                          | Quality, 1 to 100. `null` leaves it to the transformer                                            |
+| `default_fit`         | `string`       | `contain`                                     | [Fit mode](#default_fit)                                                                          |
+| `default_layout`      | `?string`      | `null`                                        | <Since version="2.10" /> [Layout](#default_layout) of the images that set none                    |
+| `resolve_metadata`    | `bool`         | `false`                                       | Whether the [dimensions](#resolve_metadata) are read from the source                              |
+| `cache`               | `bool\|string` | `true`                                        | [PSR-6 pool](#cache) of the read dimensions and BlurHash strings                                  |
+| `cache_control`       | `array`        |                                               | [HTTP cache headers](#cache_control) of the served images                                         |
+| `preload`             | `bool`         | `true`                                        | <Since version="2.6" /> Whether [priority images are preloaded](#preload)                         |
+| `placeholder_onload`  | `bool`         | `true`                                        | <Since version="2.8" /> Whether an [inline handler](#placeholder_onload) removes the placeholder   |
+| `collector`           | `bool`         | `false`                                       | Whether the [web profiler panel](#collector) is enabled                                           |
+| `presets`             | `array`        | `[]`                                          | <Since version="2.8" /> [Presets](#presets), by name                                              |
+| `placeholders`        | `array`        | `[]`                                          | [Placeholders](#placeholders), by name                                                            |
+| `loaders`             | `array`        | `[]`                                          | [Loaders](#loaders), by name                                                                      |
+| `transformers`        | `array`        | `[]`                                          | [Transformers](#transformers), by name                                                            |
+
+### `device_sizes` and `image_sizes`
+
+These lists define the widths of the `srcset` candidates:
+
+- **`device_sizes`**: breakpoint widths, for responsive (fluid) images. When an image has a `sizes` attribute, its
+  `srcset` lists every width of both lists, up to the source width.
+- **`image_sizes`**: smaller widths, for icons and thumbnails. Without `sizes`, the `srcset` only holds the `1x` and
+  `2x` variants of the given `width`.
+
+See [Responsive images](/guides/responsive-images/).
+
+### `formats`
+
+A `<source>` is generated for each format but the last one, which is the `<img>`'s. The default `[avif, webp, jpg]`
+renders:
+
+```html
+<picture>
+    <source type="image/avif" srcset="…" />
+    <source type="image/webp" srcset="…" />
+    <img src="…" srcset="…" />
+    <!-- jpg fallback -->
+</picture>
+```
+
+Supported formats: `avif`, `webp`, `jpg`, `jpeg`, `pjpg`, `png`, `gif`. An image, a preset and `picasso_image_set()`
+can replace the list ([Formats](/guides/responsive-images/#formats)).
+
+### `default_fit`
+
+How an image goes into the `width` × `height` box:
+
+| Fit       | Description                                                                          |
+| --------- | ------------------------------------------------------------------------------------ |
+| `contain` | Fits inside the box, keeping the aspect ratio: one side may be shorter (default)    |
+| `cover`   | Same as `crop` (Glide 3+ and Imgix; Glide 2 renders it as `contain`)                 |
+| `crop`    | Fills the box, keeping the aspect ratio, cropping the excess                         |
+| `fill`    | Fits inside the box, then pads it to the exact box size                              |
+
+See them rendered side by side in [Fit modes](/guides/fit-modes/), which also covers keeping a
+[focal point](/guides/fit-modes/#choosing-what-to-keep) (`crop-30-20`).
+
+### `default_layout`
+
+<Since version="2.10" />
+
+The [layout](/guides/responsive-images/#layouts) of the images that set none (component prop, function argument or
+preset): `fixed`, `constrained` or `full-width`. It derives the `sizes` attribute, the widest srcset candidate and an
+inline style from the width. `null`: no layout, `sizes` is yours to write.
+
+### `resolve_metadata`
+
+Whether the bundle reads the image streams to detect their dimensions:
+
+- `false` (default): give the dimensions, or the HTML has no `width` and `height` attributes.
+- `true`: the `MetadataGuesser` reads them.
+
+Loaders override it (filesystem and asset_mapper loaders default to `true`), and so does the `resolveMetadata` prop of
+an image. See [Metadata resolution](/reference/component/#metadata-resolution).
+
+Detection reads the stream progressively (64 KB first, doubling up to 2 MB), so dimensions are found even in files
+whose headers sit behind large EXIF, ICC or XMP segments. SVG is not supported (`getimagesize()` cannot parse XML):
+give the dimensions, or use `unoptimized` for SVG sources.
+
+### `cache`
+
+The PSR-6 pool caching the detected dimensions and the BlurHash strings:
+
+- `true` (default): the `cache.app` service.
+- `false`: no cache.
+- A string: the ID of a PSR-6 pool service.
+
+### `cache_control`
+
+The HTTP cache headers of the images the bundle route serves. See [Error responses](/reference/routes/#error-responses).
+
+| Option          | Type   | Default    | Description                                                                                  |
+| --------------- | ------ | ---------- | -------------------------------------------------------------------------------------------- |
+| `max_age`       | `?int` | `31536000` | Seconds clients and CDNs may keep a served image. `null` keeps the transformer's headers    |
+| `immutable`     | `bool` | `true`     | Adds `immutable`: a variant URL never changes meaning, so caches need not revalidate it     |
+| `error_max_age` | `?int` | `null`     | Seconds clients and CDNs may keep a `404`. `null`: not cacheable                            |
+
+### `preload`
+
+<Since version="2.6" />
+
+Preloads every [priority image](/guides/priority-images/#preloading) with a `Link: rel=preload` response header,
+added with `symfony/web-link`.
+
+- `true` (default): preloads priority images when `symfony/web-link` is installed; does nothing without it.
+- `false`: never preloads.
+
+### `placeholder_onload`
+
+<Since version="2.8" />
+
+Whether a loaded image removes its placeholder with an inline `onload` handler.
+
+- `true` (default): inline handler.
+- `false`: images get a `data-picasso-placeholder` attribute instead, and `picasso_placeholder_script()` removes their
+  placeholder, for a Content-Security-Policy forbidding inline handlers (see
+  [Placeholders](/guides/placeholders/#content-security-policy)).
+
+### `collector`
+
+Adds a Picasso panel to the Symfony web profiler (requires `symfony/web-profiler-bundle`). It lists, for each request:
+
+- **Picture renders**: every `<twig:Picasso:Image>`, `picasso_image()` and `imageData()` call, with its source, loader,
+  transformer, placeholder, dimensions, number of `<source>` elements, priority and duration.
+- **URL generations**: every `picasso_image_url()` and `imageUrl()` call, with its transformation and the generated URL.
+- **Metadata guesses**: every dimension detection, with its cache key, result and duration.
+
+It decorates the image helper and the metadata guesser, so it adds a little overhead to every render: enable it in
+`dev` only.
+
+```yaml
+# config/packages/dev/picasso.yaml
+picasso:
+    collector: true
+```
+
+## `presets`
+
+<Since version="2.8" />
+
+Named sets of rendering options, applied with the `preset` option of the component, the Twig functions and
+`ImageHelperInterface`. Options given explicitly win. See [Presets](/guides/presets/).
+
+| Option        | Type                  | Default | Description                                                                                 |
+| ------------- | --------------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `width`       | `?int`                | `null`  | Display width                                                                               |
+| `height`      | `?int`                | `null`  | Display height                                                                              |
+| `sizes`       | `?string`             | `null`  | `sizes` attribute                                                                           |
+| `quality`     | `?int`                | `null`  | Quality, 1 to 100                                                                           |
+| `fit`         | `?string`             | `null`  | [Fit mode](/guides/fit-modes/), focal points included                                       |
+| `placeholder` | `bool\|string\|null`  | `null`  | `true` or `false` to turn the placeholder on or off, or a placeholder name                  |
+| `loader`      | `?string`             | `null`  | Loader name                                                                                 |
+| `transformer` | `?string`             | `null`  | Transformer name                                                                            |
+| `modifiers`   | `array`               | `[]`    | [Modifiers](/guides/modifiers/), e.g. `{ sharp: 10 }`                                       |
+| `formats`     | `list<string>`        | `[]`    | <Since version="2.10" /> Output formats replacing the root `formats`. Empty: the root ones  |
+| `layout`      | `?string`             | `null`  | <Since version="2.10" /> `fixed`, `constrained` or `full-width`                             |
+
+## `placeholders`
+
+Placeholders are opt-in: there is none until you declare one. See [Placeholders](/guides/placeholders/).
+
+| Option         | Type      | Default | Applies to    | Description                                                                                    |
+| -------------- | --------- | ------- | ------------- | ---------------------------------------------------------------------------------------------- |
+| `enabled`      | `bool`    | `true`  | All           | `false` skips the entry without removing it                                                    |
+| `type`         | `?string` | `null`  | All           | `transformer`, `blurhash` or `service`. `null`: the key, when it is one of them               |
+| `size`         | `int`     | `10`    | `transformer`, `blurhash` | Width and height of the tiny image, in pixels                                     |
+| `blur`         | `?int`    | `5`     | `transformer` | Blur radius. `null`: no blur                                                                   |
+| `quality`      | `?int`    | `30`    | `transformer` | Quality, 1 to 100. `null`: the transformer's default                                           |
+| `fit`          | `?string` | `crop`  | `transformer` | Fit mode. `null`: the transformer's default                                                    |
+| `format`       | `?string` | `jpg`   | `transformer` | Format. `null`: the transformer's default                                                      |
+| `components_x` | `int`     | `4`     | `blurhash`    | Horizontal components, 1 to 9                                                                  |
+| `components_y` | `int`     | `3`     | `blurhash`    | Vertical components, 1 to 9                                                                    |
+| `driver`       | `string`  | `gd`    | `blurhash`    | `gd` or `imagick`                                                                              |
+| `service`      | `?string` | `null`  | `service`     | ID of a service implementing `PlaceholderInterface`                                            |
+
+## `loaders`
+
+See [Image sources](/sources/filesystem/).
+
+| Option                | Type           | Default | Applies to     | Description                                                                                         |
+| --------------------- | -------------- | ------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `enabled`             | `bool`         | `true`  | All            | `false` skips the entry without removing it                                                         |
+| `type`                | `?string`      | `null`  | All            | `filesystem`, `flysystem`, `vich`, `url`, `asset_mapper` (<Since version="2.6" />) or `chain`. `null`: the key, when it is one of them |
+| `path`                | `?string`      | `null`  | `filesystem`   | The directory the images are read from. Required                                                    |
+| `storage`             | `?string`      | `null`  | `flysystem`    | Flysystem storage service ID. Required                                                              |
+| `mapping`             | `?string`      | `null`  | `vich`         | VichUploader mapping. `null`: the loader name when it is a mapping, else the only mapping           |
+| `http_client`         | `?string`      | `null`  | `url`          | PSR-18 client service ID. `null`: `psr18.http_client`                                               |
+| `request_factory`     | `?string`      | `null`  | `url`          | PSR-17 request factory service ID. `null`: the `http_client` service                                |
+| `allowed_hosts`       | `list<string>` | `[]`    | `url`          | <Since version="2.3" /> Hosts Glide may fetch images from (`*.example.com` for subdomains). Empty: any host |
+| `loaders`             | `list<string>` | `[]`    | `chain`        | The filesystem, flysystem, vich or asset_mapper loaders tried in order. Required                    |
+| `resolve_metadata`    | `?bool`        | `null`  | All            | Whether the dimensions are read. `null`: `true` for filesystem and asset_mapper loaders, else the root option |
+| `default_placeholder` | `?string`      | `null`  | All            | Placeholder of this loader's images, instead of the root `default_placeholder`                      |
+| `default_transformer` | `?string`      | `null`  | All            | Transformer of this loader's images, instead of the root `default_transformer`                      |
+| `url_alias`           | `?string`      | `null`  | All            | Name of the loader in image URLs ([URL aliases](/reference/routes/#url-aliases))                     |
+| `private`             | `bool`         | `false` | All            | <Since version="2.2" /> Only your own routes serve its images ([Private images](/guides/private-images/)) |
+
+The 1.x `paths` option is rejected, with the configuration to write instead: see [Upgrading](/upgrade/from-1x/#one-directory-per-filesystem-loader).
+
+## `transformers`
+
+See [Glide](/transformers/glide/) and [Imgix](/transformers/imgix/).
+
+| Option              | Type                   | Default                               | Applies to       | Description                                                                                       |
+| ------------------- | ---------------------- | ------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------- |
+| `enabled`           | `bool`                 | `true`                                | All              | `false` skips the entry without removing it                                                       |
+| `type`              | `?string`              | `null`                                | All              | `glide`, `imgix` or `service`. `null`: the key, when it is one of them                            |
+| `sign_key`          | `string\|list<string>` | `null`                                | `glide`, `imgix` | Glide: the [signing key](/transformers/glide/#signing-key), required; a list <Since version="2.7" /> to [rotate keys](/transformers/glide/#rotating-the-key). Imgix: the optional signing token, a string |
+| `cache`             | `?string`              | `%kernel.project_dir%/var/glide-cache` | `glide`         | Directory, or Flysystem storage name, of the rendered variants                                    |
+| `driver`            | `string`               | `gd`                                  | `glide`          | `gd`, `imagick` or `vips` ([Choosing a driver](/transformers/glide/#choosing-a-driver))           |
+| `max_image_size`    | `?int`                 | `null`                                | `glide`          | Largest pixel count (width × height) of a rendering                                               |
+| `watermarks`        | `?string`              | `null`                                | `glide`          | <Since version="2.8" /> Directory, or Flysystem storage name, of the [watermarks](/guides/modifiers/#watermarks) |
+| `base_url`          | `?string`              | `null`                                | `glide`, `imgix` | Glide: scheme and host prepended to image URLs, e.g. a [CDN](/transformers/cdn/). Imgix: the source domain, required |
+| `defer_cache_write` | `bool`                 | `false`                               | `glide`          | Stores a miss in the cache after the response is sent ([Serving from a CDN](/transformers/cdn/)) |
+| `lock`              | `array`                |                                       | `glide`          | [Render lock](#lock)                                                                              |
+| `public_cache`      | `array`                |                                       | `glide`          | [Public cache](#public_cache)                                                                     |
+| `api_key`           | `?string`              | `null`                                | `imgix`          | API key, for [cache purges](/guides/cache-purge/#imgix)                                           |
+| `http_client`       | `?string`              | `null`                                | `imgix`          | PSR-18 client service ID for purges. `null`: `psr18.http_client`                                  |
+| `request_factory`   | `?string`              | `null`                                | `imgix`          | PSR-17 request factory service ID for purges. `null`: the `http_client` service                   |
+| `stream_factory`    | `?string`              | `null`                                | `imgix`          | PSR-17 stream factory service ID for purges. `null`: the `http_client` service                    |
+| `auto_format`       | `bool`                 | `false`                               | `imgix`          | <Since version="2.10" /> Imgix picks the format from the browser ([Format negotiation](/transformers/imgix/#format-negotiation)) |
+| `service`           | `?string`              | `null`                                | `service`        | ID of a service implementing `ImageTransformerInterface`                                          |
+| `url_alias`         | `?string`              | `null`                                | All              | Name of the transformer in image URLs ([URL aliases](/reference/routes/#url-aliases))             |
+
+### `lock`
+
+Renders each missing variant once, however many requests ask for it. Requires `symfony/lock`. See
+[Rendering each variant once](/transformers/glide/#rendering-each-variant-once).
+
+| Option    | Type     | Default        | Description                                                                                     |
+| --------- | -------- | -------------- | ----------------------------------------------------------------------------------------------- |
+| `enabled` | `bool`   | `false`        | Turns the lock on                                                                               |
+| `factory` | `string` | `lock.factory` | `LockFactory` service ID. `lock.factory` is the one `framework.lock` configures                 |
+| `ttl`     | `float`  | `30`           | Seconds a lock outlives a renderer that crashed, at least 1                                     |
+| `wait`    | `float`  | `10`           | Seconds a miss waits for a render in progress, after which it renders the variant itself        |
+
+### `public_cache`
+
+Stores the variants where the web server, or a CDN, serves them without PHP. See
+[Storing the Glide cache on Flysystem](/transformers/glide/#storing-the-glide-cache-on-flysystem).
+
+| Option    | Type     | Default | Description                                                                                       |
+| --------- | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `enabled` | `bool`   | `false` | Turns the public cache on                                                                         |
+| `prefix`  | `string` | `''`    | Path prepended to the cache keys, so they mirror the URL path ([Serving from a CDN](/transformers/cdn/)) |
+
+:::tip
+The `type` of a loader, transformer or placeholder is inferred from its key when the key is a type name
+(`filesystem`, `flysystem`, `vich`, `url`, `asset_mapper`, `glide`, `imgix`, `transformer`, `blurhash`, `service`). Set
+`type` when the key is another name.
+:::

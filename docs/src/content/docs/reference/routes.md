@@ -25,11 +25,12 @@ like Glide. CDN-based transformers (Imgix) generate external URLs
 and do not need this route.
 :::
 
-## URL Aliases
+## URL aliases
 
 By default, image URLs name the transformer and the loader: `/image/glide/product_image/photo.jpg`. Give either one a `url_alias` to replace its name in the URL with a shorter one, or with one that keeps your configuration names private:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide: { url_alias: g }
@@ -45,7 +46,7 @@ Loaders and transformers registered with the attributes take it as `urlAlias`: `
 - An alias may contain letters, digits, `_` and `-`. It must not be the alias or the name of another loader (or transformer, for a transformer alias). A loader and a transformer can share one, since they fill different URL segments. Conflicts fail at container build.
 - With `public_cache`, cache keys use the aliases as well, so they keep mirroring the URL path. Setting or changing an alias moves the cache keys like renaming would: purge the variants first, or let the old ones be.
 
-## Error Responses
+## Error responses
 
 The image controller answers a `404 Not Found` whenever an image cannot be served, and wraps the reason in a `NotFoundHttpException` whose previous exception tells the cases apart:
 
@@ -57,11 +58,33 @@ The image controller answers a `404 Not Found` whenever an image cannot be serve
 This lets a `kernel.exception` listener react to one case only. For instance, an application redirecting unservable image URLs to the original file should do so for `ImageNotFoundException` only: for an `UndecodableImageException` the original _is_ the broken file.
 
 ```php
-if ($throwable instanceof NotFoundHttpException
-    && $throwable->getPrevious() instanceof ImageNotFoundException) {
-    // Safe to redirect to the original file
+// src/EventListener/ImageNotFoundListener.php
+namespace App\EventListener;
+
+use Silarhi\PicassoBundle\Exception\ImageNotFoundException;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+#[AsEventListener]
+final class ImageNotFoundListener
+{
+    public function __invoke(ExceptionEvent $event): void
+    {
+        $throwable = $event->getThrowable();
+        if (!$throwable instanceof NotFoundHttpException || !$throwable->getPrevious() instanceof ImageNotFoundException) {
+            return;
+        }
+
+        // Safe to redirect to the original file
+        // ...
+    }
 }
 ```
+
+:::note[Added in 2.4]
+The `503` answer below, and `ImageSourceUnavailableException`.
+:::
 
 When the storage holding the source is unavailable (an `ImageSourceUnavailableException`: unreachable, timing out, answering `5xx` or `429`), the image may well exist: the controller, and `ImageServer::serve()`, answer a `503 Service Unavailable` instead, with `Retry-After: 30` and `Cache-Control: no-store` whatever `cache_control` says, so no CDN keeps it after the outage. It is a `ServiceUnavailableHttpException` whose previous exception is the `ImageSourceUnavailableException`. Symfony logs 5xx exceptions as `critical`; to keep an outage of your storage out of your error tracker, lower it:
 
@@ -81,3 +104,5 @@ The controller, not the transformer, owns the `Cache-Control` of what it serves,
 - 404s are not cacheable by default. Set `error_max_age` to let clients and CDNs keep them for that many seconds (`Cache-Control: public, max-age=…`).
 
 When two requests render the same variant at once and the cache storage rejects the second write (S3-compatible storages may answer `409 Conflict`), the request is still answered with the variant the first one cached, instead of an error.
+
+All the exceptions of the bundle are listed in [Exceptions](/reference/exceptions/).
