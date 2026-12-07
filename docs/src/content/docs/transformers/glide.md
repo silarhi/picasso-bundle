@@ -12,6 +12,7 @@ composer require league/glide
 ```
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide:
@@ -56,9 +57,14 @@ The signature is an HMAC-SHA256 of the image path and its sorted query string, b
 
 ### Rotating the key
 
+:::note[Added in 2.7]
+A list of keys in `sign_key`.
+:::
+
 Changing the key would break every URL already published. Like Symfony's own secrets (`UriSigner`), `sign_key` also takes a list of keys: the first one signs new URLs, and every one of them validates (the pre-2.7 MD5 signatures too, until 3.0). The 1.x URLs [still redirected](/upgrade/from-1x/#1x-urls) keep working too, whichever key minted them. Give each key its own environment variable:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide:
@@ -74,6 +80,7 @@ To rotate the key, or to replace a short one with a longer, random one:
 Every listed key must be set: an empty one is rejected like an empty `sign_key`, so drop the second entry outside of a rotation. Alternatively, keep all the keys in one comma-separated environment variable, read with Symfony's `csv` processor, so that a rotation only changes the environment:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide:
@@ -104,9 +111,13 @@ Nothing stops several requests from rendering the same missing variant at the sa
 With `lock`, the first request renders the variant while the others wait for it, then serve it from the cache:
 
 ```yaml
+# config/packages/lock.yaml
 framework:
     lock: '%env(LOCK_DSN)%' # e.g. redis://redis:6379, or flock on a single server
+```
 
+```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide:
@@ -117,7 +128,7 @@ picasso:
                 # wait: 10 # seconds a miss waits for a render in progress
 ```
 
-- Install the component: `composer require symfony/lock`. Use a store shared by every server rendering images (Redis, a database...). `flock` only serializes the renders of one server.
+- Install the component: `composer require symfony/lock`. Use a store shared by every server rendering images (Redis, a database…). `flock` only serializes the renders of one server.
 - Hits take no lock: only a miss locks, keyed by the variant's cache path.
 - With `defer_cache_write`, the lock is held until the variant is uploaded: before that, the waiting requests would not find it in the cache.
 - If the renderer dies, its lock expires after `ttl` and a waiting request renders the variant itself. Keep `ttl` above your slowest render (plus its upload with `defer_cache_write`).

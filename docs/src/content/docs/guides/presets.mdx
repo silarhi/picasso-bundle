@@ -5,6 +5,12 @@ sidebar:
     order: 9
 ---
 
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+:::note[Added in 2.8]
+The `presets` option, and the `preset` option of images.
+:::
+
 The same image shapes come back across templates: product cards, avatars, heroes. A preset names their options once:
 
 ```yaml
@@ -31,6 +37,7 @@ picasso:
 Then name the preset where the image is rendered:
 
 ```twig
+{# templates/product/show.html.twig #}
 <twig:Picasso:Image src="{{ product.image }}" preset="card" alt="{{ product.name }}" />
 
 {{ picasso_image(src=user.avatar, preset='avatar', attributes={alt: user.name}) }}
@@ -53,8 +60,8 @@ Then name the preset where the image is rendered:
 | `loader`      | Loader name                                                     |
 | `transformer` | Transformer name                                                |
 | `modifiers`   | [Modifiers](/guides/modifiers/), e.g. `{ sharp: 10 }`           |
-| `formats`     | [Output formats](/guides/responsive-images/#formats), e.g. `[webp, png]` |
-| `layout`      | [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
+| `formats`     | <Since version="2.10" /> [Output formats](/guides/responsive-images/#formats), e.g. `[webp, png]` |
+| `layout`      | <Since version="2.10" /> [Layout](/guides/responsive-images/#layouts): `fixed`, `constrained` or `full-width` |
 
 `picasso_image_url()` and `imageUrl()` ignore `sizes`, `placeholder` and `formats`, which only apply to a `<picture>` (or an `image-set()`, for `formats`): give `imageUrl()` its one `format`.
 
@@ -73,9 +80,13 @@ An unknown preset name throws a `PresetNotFoundException` listing the configured
 
 ## Checked when the container is compiled
 
+:::note[Changed in 2.10]
+Before 2.10, the modifiers of a preset were checked when a page first rendered it.
+:::
+
 The modifiers of a preset are checked against the transformer it renders with when a template names neither a loader nor a transformer: its own `transformer`, else the `default_transformer` of its loader (or of the default loader), else the global `default_transformer`. A modifier that transformer cannot apply (an unknown Glide modifier, `mark` without Glide `watermarks`, `gam` with Imgix…) fails the container build, rather than the first page using the preset:
 
-```
+```text
 Preset "card" renders with the "glide" transformer: Unknown Glide modifier "sharpen". Known modifiers: "or", "flip", …
 ```
 

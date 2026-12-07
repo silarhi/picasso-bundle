@@ -30,6 +30,7 @@ For large catalogs, keep the rendered variants in a bucket and put a CDN in fron
 />
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     cache_control:
         error_max_age: 60 # let the CDN absorb repeated 404s for a minute

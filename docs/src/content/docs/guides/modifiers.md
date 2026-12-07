@@ -1,13 +1,18 @@
 ---
 title: 'Modifiers'
-description: 'Rotate, flip, crop, adjust colours and add watermarks.'
+description: 'Rotate, flip, crop, adjust colors and add watermarks.'
 sidebar:
     order: 11
 ---
 
+:::note[Added in 2.8]
+The `modifiers` option, and the `watermarks` option of Glide transformers.
+:::
+
 Beyond size, format, quality and fit, `modifiers` takes further manipulations in [Glide's vocabulary](https://glide.thephpleague.com/2.0/api/quick-reference/). Glide reads them as they are; other transformers translate them, like [fit values](/guides/fit-modes/):
 
 ```twig
+{# templates/article/show.html.twig #}
 <twig:Picasso:Image src="photo.jpg" width="800" sizes="100vw" modifiers="{{ {flip: 'h', sharp: 10} }}" alt="…" />
 
 {{ picasso_image_url('photo.jpg', width=300, modifiers={filt: 'greyscale'}) }}
@@ -28,7 +33,7 @@ Modifiers apply to every URL of the image (each srcset candidate, the fallback, 
 | `sharp`     | Sharpen, 0 to 100                            | `sharp`                                  |
 | `pixel`     | Pixelate, 0 to 1000                          | `px`                                     |
 | `filt`      | `greyscale` or `sepia`                       | `sat=-100`, `sepia=100`                  |
-| `bg`        | Background colour                            | `bg`                                     |
+| `bg`        | Background color                             | `bg`                                     |
 | `border`    | `width,color,method`                         | `border` (`width,color`)                 |
 | `mark`…     | [Watermarks](#watermarks)                    | `mark`, `mark-w`, `mark-align`…          |
 
@@ -43,6 +48,7 @@ With Glide's `public_cache`, modifiers are stored in the variant filename, so th
 Glide reads watermark images from their own storage: set `watermarks` on the transformer to a directory or a Flysystem storage name, like `cache`:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         glide:
@@ -53,6 +59,7 @@ picasso:
 `mark` names the watermark image in that storage, and the other `mark*` modifiers place it:
 
 ```twig
+{# templates/photo/show.html.twig #}
 <twig:Picasso:Image
     src="{{ photo.path }}"
     width="1200"

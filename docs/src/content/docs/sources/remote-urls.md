@@ -14,18 +14,20 @@ composer require symfony/http-client psr/http-client nyholm/psr7
 By default the loader uses Symfony's `psr18.http_client` service for both. FrameworkBundle only registers it when `psr/http-client` is installed, and it needs a PSR-17 implementation such as `nyholm/psr7` (or `php-http/discovery` with one). To use another client, set `http_client` and `request_factory` to your own service IDs.
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
         url: ~ # type inferred from key name
 ```
 
 ```twig
+{# templates/article/show.html.twig #}
 <twig:Picasso:Image
-    src="https://example.com/remote-image.jpg"
+    src="https://images.example.com/team.jpg"
     loader="url"
     width="800"
     height="600"
-    alt="Remote image"
+    alt="The team"
 />
 ```
 
@@ -34,7 +36,12 @@ With Imgix, the CDN fetches the remote image itself. With Glide, your server dow
 - keep the Glide [`sign_key`](/transformers/glide/#signing-key) secret: whoever knows it can sign URLs to any image;
 - list the hosts your images come from in `allowed_hosts`: Glide 404s on images from any other host, without requesting them. `*.example.com` allows its subdomains, not `example.com` itself.
 
+:::note[Added in 2.3]
+The `allowed_hosts` option. Before 2.3, Glide answered `404` for every image of a url loader.
+:::
+
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
         url:

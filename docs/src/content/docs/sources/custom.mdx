@@ -5,20 +5,28 @@ sidebar:
     order: 7
 ---
 
-Create a custom loader by implementing `ImageLoaderInterface` and tagging it with `#[AsImageLoader]`:
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+Create a custom loader by implementing `ImageLoaderInterface` and registering it with `#[AsImageLoader]`. `load()`
+receives the `src` of the image as `$reference->path`, and the `context` as `$reference->context`:
 
 ```php
+// src/Image/ProductPhotoLoader.php
+namespace App\Image;
+
 use Silarhi\PicassoBundle\Attribute\AsImageLoader;
-use Silarhi\PicassoBundle\Loader\ImageLoaderInterface;
 use Silarhi\PicassoBundle\Dto\Image;
 use Silarhi\PicassoBundle\Dto\ImageReference;
+use Silarhi\PicassoBundle\Loader\ImageLoaderInterface;
 
-#[AsImageLoader('s3')]
-class S3Loader implements ImageLoaderInterface
+#[AsImageLoader('product_photos')]
+final class ProductPhotoLoader implements ImageLoaderInterface
 {
     public function load(ImageReference $reference, bool $withMetadata = false): Image
     {
-        // Fetch from S3, return an Image DTO
+        // ...
+
+        return new Image(path: $reference->path);
     }
 }
 ```
@@ -31,32 +39,40 @@ class S3Loader implements ImageLoaderInterface
 | `defaultTransformer` | `default_transformer` | Transformer for this loader's images, instead of the global `default_transformer`                              |
 | `resolveMetadata`    | `resolve_metadata`    | Whether `load()` is asked for metadata (`$withMetadata`, the image dimensions); `null` inherits the global value |
 | `urlAlias`           | `url_alias`           | Public name of the loader in image URLs (see [Routes](/reference/routes/))                                      |
-| `private`            | `private`             | Only your own routes serve its images (see [Private images](/guides/private-images/))                           |
+| `private`            | `private`             | <Since version="2.2" /> Only your own routes serve its images (see [Private images](/guides/private-images/)) |
 
 ```php
-#[AsImageLoader('s3', defaultPlaceholder: 'blurhash', defaultTransformer: 'imgix', resolveMetadata: true)]
+#[AsImageLoader('product_photos', defaultPlaceholder: 'blurhash', defaultTransformer: 'imgix', resolveMetadata: true)]
 ```
+
+The [services reference](/reference/services/#picassoloader) lists the matching tag attributes, to register a loader without the attribute.
 
 A loader that hands images over to other loaders, as a chain does, returns them with `Image::$loader` set to the name of the loader that loaded them: generated URLs then name that loader, which serves them.
 
-If local transformers (like Glide) should serve your loader's images, implement `ServableLoaderInterface` instead. Its `getSource()` method returns the `ImageSourceInterface` all its originals are read from when a transformed image is requested: the loader name in the image URL is all that is needed to find the original again, so a servable loader reads from a single source. Two implementations ship with the bundle:
+If local transformers (like Glide) should serve your loader's images, implement `ServableLoaderInterface` instead. Its `getSource()` method returns the `ImageSourceInterface` all its originals are read from when a transformed image is requested: the loader name in the image URL is all that is needed to find the original again, so a servable loader reads from a single source. A loader of your own can return one of these:
 
 - `LocalImageSource` reads from a local directory (paths escaping it via `..` are treated as missing).
-- `FlysystemImageSource` reads from a Flysystem storage. A storage that cannot be reached or answers with a transient error (`5xx`, `429`, a timeout) is not a missing file: it throws an `ImageSourceUnavailableException`, answered with a `503` (see [Error Responses](/reference/routes/#error-responses)).
+- `FlysystemImageSource` reads from a Flysystem storage. A storage that cannot be reached or answers with a transient error (`5xx`, `429`, a timeout) is not a missing file: it throws an `ImageSourceUnavailableException`, answered with a `503` (see [Error responses](/reference/routes/#error-responses)).
 
 Any other storage works by implementing the two methods of `ImageSourceInterface` yourself, without writing a Flysystem adapter. Throw `ImageNotFoundException` for a missing file, and `ImageSourceUnavailableException` when the storage cannot tell right now:
 
+:::note[Added in 2.4]
+`ImageSourceUnavailableException`. Before 2.4, an outage of the storage answered a `404` or a `500`.
+:::
+
 ```php
-use Silarhi\PicassoBundle\Attribute\AsImageLoader;
-use Silarhi\PicassoBundle\Dto\Image;
-use Silarhi\PicassoBundle\Dto\ImageReference;
+// src/Image/BlobImageSource.php
+namespace App\Image;
+
+use App\Repository\BlobRepository;
 use Silarhi\PicassoBundle\Exception\ImageNotFoundException;
-use Silarhi\PicassoBundle\Loader\ServableLoaderInterface;
 use Silarhi\PicassoBundle\Source\ImageSourceInterface;
 
 final class BlobImageSource implements ImageSourceInterface
 {
-    public function __construct(private BlobRepository $blobs) {}
+    public function __construct(private BlobRepository $blobs)
+    {
+    }
 
     public function exists(string $path): bool
     {
@@ -69,11 +85,24 @@ final class BlobImageSource implements ImageSourceInterface
             ?? throw new ImageNotFoundException(sprintf('Blob "%s" not found.', $path));
     }
 }
+```
+
+```php
+// src/Image/BlobLoader.php
+namespace App\Image;
+
+use Silarhi\PicassoBundle\Attribute\AsImageLoader;
+use Silarhi\PicassoBundle\Dto\Image;
+use Silarhi\PicassoBundle\Dto\ImageReference;
+use Silarhi\PicassoBundle\Loader\ServableLoaderInterface;
+use Silarhi\PicassoBundle\Source\ImageSourceInterface;
 
 #[AsImageLoader('blob')]
 final class BlobLoader implements ServableLoaderInterface
 {
-    public function __construct(private BlobImageSource $source) {}
+    public function __construct(private BlobImageSource $source)
+    {
+    }
 
     public function load(ImageReference $reference, bool $withMetadata = false): Image
     {

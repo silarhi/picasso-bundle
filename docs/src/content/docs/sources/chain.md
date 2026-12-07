@@ -11,6 +11,7 @@ Groups several filesystem, flysystem, vich or asset_mapper loaders under one nam
 - an entity goes to the first vich loader whose mapping one of its fields uses.
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
         uploads: { type: filesystem, path: '%kernel.project_dir%/public/uploads' }
@@ -29,7 +30,7 @@ Generated URLs name the loader that holds the image (`/image/glide/assets/logo.p
 A chain is how 1.x configurations keep their loader name, and so their templates, when moving to one loader per directory or mapping:
 
 ```yaml
-# 1.x
+# config/packages/picasso.yaml, in 1.x
 picasso:
     loaders:
         filesystem:
@@ -38,7 +39,7 @@ picasso:
 ```
 
 ```yaml
-# 2.0
+# config/packages/picasso.yaml, in 2.x
 picasso:
     loaders:
         uploads: { type: filesystem, path: '%kernel.project_dir%/public/uploads' }

@@ -8,42 +8,57 @@ sidebar:
 The `picasso_image_url()` Twig function delegates to `ImageHelperInterface`, which you can also inject directly in your PHP code. It needs no Twig: an application without `symfony/twig-bundle` still generates and serves images.
 
 ```php
+// src/Controller/ProductThumbnailController.php
+namespace App\Controller;
+
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
 
-class MyController
+final class ProductThumbnailController
 {
-    public function __construct(private ImageHelperInterface $imageHelper) {}
+    public function __construct(private ImageHelperInterface $imageHelper)
+    {
+    }
 
-    public function index(): Response
+    #[Route('/api/products/{id}/thumbnail', name: 'api_product_thumbnail')]
+    public function __invoke(int $id): JsonResponse
     {
         $url = $this->imageHelper->imageUrl(
-            path: 'photo.jpg',
+            path: sprintf('products/%d.jpg', $id),
             width: 300,
             format: 'webp',
         );
 
-        // ...
+        return new JsonResponse(['thumbnail' => $url]);
     }
 }
 ```
 
-## Image Data for JSON APIs
+## Image data for JSON APIs
 
 The `imageData()` method returns an `ImageRenderData` DTO containing all
 rendering data (sources, srcset, placeholder, dimensions, loading attributes)
 plus the resolved loader, transformer and placeholder names.
 It implements `JsonSerializable`, making it ideal for headless / API-driven
-frontends (React, Vue, mobile apps, etc.):
+frontends (React, Vue, mobile apps):
 
 ```php
+// src/Controller/HeroImageController.php
+namespace App\Controller;
+
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
 
-class ImageApiController
+final class HeroImageController
 {
-    public function __construct(private ImageHelperInterface $imageHelper) {}
+    public function __construct(private ImageHelperInterface $imageHelper)
+    {
+    }
 
-    public function show(): JsonResponse
+    #[Route('/api/hero-image', name: 'api_hero_image')]
+    public function __invoke(): JsonResponse
     {
         $data = $this->imageHelper->imageData(
             src: 'hero.jpg',
@@ -84,4 +99,8 @@ The JSON response contains everything a frontend needs to render a responsive `<
 }
 ```
 
-`imageData()` accepts the same parameters as the `<twig:Picasso:Image>` Twig component (`src`, `width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `priority`, `loader`, `transformer`, etc.).
+`imageData()` accepts the same parameters as the `<twig:Picasso:Image>` Twig component (`src`, `width`, `height`, `sizes`, `quality`, `fit`, `placeholder`, `priority`, `loader`, `transformer`…), plus `attributes`.
+
+:::note[Changed in 2.8 and 2.10]
+The `media`, `sizes`, `width` and `height` of the `sources` were added in 2.8, `layout` and `layoutStyle` in 2.10.
+:::

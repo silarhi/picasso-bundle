@@ -69,6 +69,10 @@ Writing `sizes`:
 
 ## Layouts
 
+:::note[Added in 2.10]
+The `layout` option, and `default_layout`.
+:::
+
 Most images fall into three layouts. Name the layout instead of writing `sizes`, and Picasso derives it from the width, together with an inline style that lets the image shrink without distorting:
 
 | `layout`      | For                                                 | `sizes`                           | Candidates                         | Style of the `<img>`                          |
@@ -98,9 +102,14 @@ Most images fall into three layouts. Name the layout instead of writing `sizes`,
 
 Each format of [`formats`](/reference/configuration/#formats) but the last becomes a `<source>`, tried in order, and the last one is the `<img>` fallback. The default `[avif, webp, jpg]` serves AVIF to browsers that support it, WebP to the others, and JPEG to the rest.
 
-Some images need other formats: a transparent logo would fall back to a JPEG, which has no transparency. `formats` on the component, `picasso_image()`, `picasso_image_set()`, `ImageHelperInterface` and [presets](/guides/presets/) replaces the configured list for one image, in the same order of preference:
+:::note[Added in 2.10]
+The `formats` option of an image and of a preset.
+:::
+
+Some images need other formats. A transparent logo would fall back to a JPEG, which has no transparency. `formats` on the component, `picasso_image()`, `picasso_image_set()`, `ImageHelperInterface` and [presets](/guides/presets/) replaces the configured list for one image, in the same order of preference:
 
 ```twig
+{# templates/base.html.twig #}
 <twig:Picasso:Image src="logo.png" width="160" formats="{{ ['webp', 'png'] }}" alt="ACME" />
 
 {# One format: a plain <img>, no <picture> #}

@@ -8,6 +8,7 @@ sidebar:
 Reads images from a local directory. Each filesystem loader reads from exactly one `path`; declare one loader per directory:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     default_loader: uploads
     loaders:
@@ -20,6 +21,7 @@ picasso:
 ```
 
 ```twig
+{# templates/home/index.html.twig #}
 <twig:Picasso:Image src="photos/landscape.jpg" width="800" height="600" alt="Landscape" />
 <twig:Picasso:Image src="logo.png" loader="assets" width="200" height="80" alt="Logo" />
 ```
