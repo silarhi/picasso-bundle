@@ -22,8 +22,9 @@ picasso:
         asset_mapper: ~ # the type is inferred from the name
 ```
 
+The `src` is the logical path of the asset, `images/hero.jpg` for `assets/images/hero.jpg`:
+
 ```twig
-{# assets/images/hero.jpg #}
 <twig:Picasso:Image src="images/hero.jpg" loader="asset_mapper" sizes="100vw" alt="Hero" />
 ```
 
