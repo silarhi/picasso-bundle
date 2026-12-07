@@ -9,8 +9,8 @@ export default defineSilarhiDocs({
         { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
         { label: 'Image sources', items: [{ autogenerate: { directory: 'sources' } }] },
         { label: 'Transformers', items: [{ autogenerate: { directory: 'transformers' } }] },
-        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
         { label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
-        { label: 'Upgrade', items: [{ autogenerate: { directory: 'upgrade' } }] },
+        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
+        { label: 'Upgrading', items: [{ autogenerate: { directory: 'upgrade' } }] },
     ],
 })
