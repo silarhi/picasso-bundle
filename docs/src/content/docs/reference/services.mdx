@@ -186,7 +186,7 @@ is a resource, or a closure returning one: a cached guess never calls it.
 
 :::caution
 `ImageHelperInterface` gets new optional parameters in minor releases (2.2, 2.8 and 2.10 did). A class implementing
-it, such as a decorator, must add them: see [Upgrading](/upgrade/from-1x/#upgrading-within-2x).
+it, such as a decorator, must add them: see [Upgrading](/upgrading/2-x/#upgrading-within-2x).
 :::
 
 ## Decorating a service
@@ -231,6 +231,6 @@ The bundle dispatches no event of its own. It listens to `kernel.terminate`, to 
 `defer_cache_write` after the response is sent, and resets the url loaders and the deferred writer on `kernel.reset`
 in long-running workers.
 
-Each [1.x URL](/upgrade/from-1x/#1x-urls) it redirects triggers a deprecation.
+Each [1.x URL](/upgrading/2-x/#1x-urls) it redirects triggers a deprecation.
 
 See also the [console commands](/reference/commands/) and the [exceptions](/reference/exceptions/).

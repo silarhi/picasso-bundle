@@ -108,5 +108,5 @@ php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
 The [quick start](/getting-started/quick-start/) renders a first responsive image with this configuration.
 
 :::tip[Upgrading from 1.x]
-2.0 contains breaking changes: follow the [upgrade guide](/upgrade/from-1x/).
+2.0 contains breaking changes: follow the [upgrade guide](/upgrading/2-x/).
 :::

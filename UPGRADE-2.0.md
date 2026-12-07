@@ -2,7 +2,7 @@
 
 This guide lists every backward-incompatible change of PicassoBundle 2.0 and what to do about it. See the
 [CHANGELOG](CHANGELOG.md#200---2026-10-02) for the full list of changes, including new features, and
-[Upgrading within 2.x](https://picasso-bundle.silarhi.dev/upgrade/from-1x/#upgrading-within-2x) for the changes of the
+[Upgrading within 2.x](https://picasso-bundle.silarhi.dev/upgrading/2-x/#upgrading-within-2x) for the changes of the
 2.x releases that need an action from you.
 
 Most applications only need the first two steps: update the dependencies, then split the loaders that read several
@@ -151,7 +151,7 @@ Nothing to configure, but worth knowing before deploying:
 - **1.x URLs carrying `_metadata`** (images from multi-directory or multi-mapping loaders) answer
   `301 Moved Permanently` to the same image and transformation under the loader now reading their source, whatever its
   name has become. Each redirect triggers a deprecation, so your logs tell when they stop being requested; support ends
-  in 3.0. A source no loader reads any more answers `404`: declare a loader for it. See [1.x URLs](https://picasso-bundle.silarhi.dev/upgrade/from-1x/#1x-urls).
+  in 3.0. A source no loader reads any more answers `404`: declare a loader for it. See [1.x URLs](https://picasso-bundle.silarhi.dev/upgrading/2-x/#1x-urls).
 - **1.x URLs without `_metadata`** keep working as long as their loader name still exists (kept as a chain, or as a
   loader).
 - New Glide URLs are stable across renders (no more random `_metadata`), so browsers and CDNs cache them.

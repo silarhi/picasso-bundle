@@ -61,7 +61,7 @@ The signature is an HMAC-SHA256 of the image path and its sorted query string, b
 A list of keys in `sign_key`.
 :::
 
-Changing the key would break every URL already published. Like Symfony's own secrets (`UriSigner`), `sign_key` also takes a list of keys: the first one signs new URLs, and every one of them validates (the pre-2.7 MD5 signatures too, until 3.0). The 1.x URLs [still redirected](/upgrade/from-1x/#1x-urls) keep working too, whichever key minted them. Give each key its own environment variable:
+Changing the key would break every URL already published. Like Symfony's own secrets (`UriSigner`), `sign_key` also takes a list of keys: the first one signs new URLs, and every one of them validates (the pre-2.7 MD5 signatures too, until 3.0). The 1.x URLs [still redirected](/upgrading/2-x/#1x-urls) keep working too, whichever key minted them. Give each key its own environment variable:
 
 ```yaml
 # config/packages/picasso.yaml
