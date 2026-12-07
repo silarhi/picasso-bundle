@@ -16,6 +16,7 @@ namespace Silarhi\PicassoBundle\Tests\Functional;
 use function dirname;
 
 use Silarhi\PicassoBundle\PicassoBundle;
+use Silarhi\PicassoBundle\Tests\Functional\Stub\ConcreteServicesConsumer;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -48,6 +49,8 @@ class CollectorKernel extends AbstractPicassoKernel
                 ],
             ],
         ]);
+
+        $container->autowire(ConcreteServicesConsumer::class)->setPublic(true);
     }
 
     public function getCacheDir(): string

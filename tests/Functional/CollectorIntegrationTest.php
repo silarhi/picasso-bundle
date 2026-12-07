@@ -20,8 +20,11 @@ use Psr\Container\ContainerInterface;
 use Silarhi\PicassoBundle\DataCollector\CollectingImageHelper;
 use Silarhi\PicassoBundle\DataCollector\CollectingMetadataGuesser;
 use Silarhi\PicassoBundle\DataCollector\PicassoDataCollector;
+use Silarhi\PicassoBundle\Service\ImageHelper;
 use Silarhi\PicassoBundle\Service\ImageHelperInterface;
+use Silarhi\PicassoBundle\Service\MetadataGuesser;
 use Silarhi\PicassoBundle\Service\MetadataGuesserInterface;
+use Silarhi\PicassoBundle\Tests\Functional\Stub\ConcreteServicesConsumer;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 class CollectorIntegrationTest extends TestCase
@@ -76,6 +79,25 @@ class CollectorIntegrationTest extends TestCase
         $guesser = $container->get('picasso.metadata_guesser');
         self::assertInstanceOf(CollectingMetadataGuesser::class, $guesser);
         self::assertInstanceOf(MetadataGuesserInterface::class, $guesser);
+    }
+
+    public function testInterfacesAutowireTheCollectingDecorators(): void
+    {
+        $container = $this->getTestContainer();
+
+        self::assertInstanceOf(CollectingImageHelper::class, $container->get(ImageHelperInterface::class));
+        self::assertInstanceOf(CollectingMetadataGuesser::class, $container->get(MetadataGuesserInterface::class));
+    }
+
+    public function testConcreteClassesAutowireTheServicesTheyName(): void
+    {
+        // The decorators implement the interfaces only: a service type-hinting the final concrete classes must get
+        // the decorated services, not a TypeError.
+        $consumer = self::$kernel->getContainer()->get(ConcreteServicesConsumer::class);
+
+        self::assertInstanceOf(ConcreteServicesConsumer::class, $consumer);
+        self::assertInstanceOf(ImageHelper::class, $consumer->imageHelper);
+        self::assertInstanceOf(MetadataGuesser::class, $consumer->metadataGuesser);
     }
 
     public function testImageUrlCallIsRecorded(): void

@@ -1180,6 +1180,12 @@ final class PicassoBundle extends AbstractBundle
                     service('.picasso.metadata_guesser.collecting.inner'),
                     service('picasso.data_collector'),
                 ]);
+
+            // The decorators implement the interfaces only, and the concrete classes are final: autowiring
+            // ImageHelper or MetadataGuesser gets the undecorated service (its calls are not collected), not a decorator
+            // that would fail with a TypeError.
+            $services->alias(ImageHelper::class, '.picasso.image_helper.collecting.inner');
+            $services->alias(MetadataGuesser::class, '.picasso.metadata_guesser.collecting.inner');
         }
     }
 
