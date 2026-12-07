@@ -39,7 +39,7 @@
     "require-dev": {
         "ext-gd": "*",
         "ergebnis/composer-normalize": "^2.59.0",
-        "friendsofphp/php-cs-fixer": "^3.95.32",
+        "friendsofphp/php-cs-fixer": "^3.95.33",
         "imagine/imagine": "^1.5.2",
         "intervention/image": "^2.7 || ^3.0 || ^4.0",
         "jms/metadata": "^2.9.0",
