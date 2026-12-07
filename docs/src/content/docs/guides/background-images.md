@@ -5,6 +5,10 @@ sidebar:
     order: 12
 ---
 
+:::note[Added in 2.8]
+`picasso_image_set()` and `picasso_image_data()`.
+:::
+
 A `<picture>` does not fit everywhere: CSS backgrounds, or markup the component does not render.
 
 ## CSS backgrounds: `picasso_image_set()`
@@ -12,6 +16,7 @@ A `<picture>` does not fit everywhere: CSS backgrounds, or markup the component 
 `picasso_image_set()` returns a CSS [`image-set()`](https://developer.mozilla.org/en-US/docs/Web/CSS/image/image-set) of the image: one candidate per configured format and pixel density, so the browser picks the format it decodes and the resolution of the screen:
 
 ```twig
+{# templates/home/index.html.twig #}
 <section
     class="hero"
     style="background-image: url('{{ picasso_image_url('hero.jpg', width=1440, format='jpg') }}'); background-image: {{ picasso_image_set(src='hero.jpg', width=1440) }};"
@@ -38,6 +43,7 @@ The URLs are percent-encoded where they could end the `url('…')` or the HTML a
 `picasso_image_data()` returns the data the component renders (an `ImageRenderData`) instead of the HTML, with the same arguments as `picasso_image()`:
 
 ```twig
+{# templates/product/_card.html.twig #}
 {% set image = picasso_image_data(src=product.image, preset='card') %}
 
 <img

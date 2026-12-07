@@ -9,8 +9,10 @@ export default defineSilarhiDocs({
         { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
         { label: 'Image sources', items: [{ autogenerate: { directory: 'sources' } }] },
         { label: 'Transformers', items: [{ autogenerate: { directory: 'transformers' } }] },
-        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
         { label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
-        { label: 'Upgrade', items: [{ autogenerate: { directory: 'upgrade' } }] },
+        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
+        { label: 'Upgrading', items: [{ autogenerate: { directory: 'upgrading' } }] },
     ],
+    // The upgrade guide moved from /upgrade/from-1x/, linked from the 2.x releases and older READMEs
+    astro: { redirects: { '/upgrade/from-1x': '/upgrading/2-x/' } },
 })

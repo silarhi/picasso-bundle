@@ -1,0 +1,48 @@
+---
+title: Exceptions
+description: The exceptions the bundle throws, what throws them, and the HTTP responses of the image route.
+sidebar:
+    order: 7
+---
+
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+Every exception of the bundle implements `Silarhi\PicassoBundle\Exception\PicassoExceptionInterface`, so one `catch`
+handles them all. They live in the `Silarhi\PicassoBundle\Exception` namespace, and extend the SPL exception named in
+the table, so code catching `\InvalidArgumentException` or `\RuntimeException` catches them too.
+
+| Exception                         | Extends                    | Thrown when                                                                                                                                                                                                  |
+| --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LoaderNotFoundException`         | `InvalidArgumentException` | `LoaderRegistry::get()` and rendering get an unknown loader name, or no loader is given and none is the default (`ImagePipeline::resolveLoaderName()`)                                                      |
+| `TransformerNotFoundException`    | `InvalidArgumentException` | `TransformerRegistry::get()` and rendering get an unknown transformer name, or no transformer is given and none is the default (`ImagePipeline::resolveTransformerName()`)                                  |
+| `PlaceholderNotFoundException`    | `InvalidArgumentException` | `PlaceholderRegistry::get()` and rendering get an unknown placeholder name                                                                                                                                   |
+| `PresetNotFoundException`         | `InvalidArgumentException` | <Since version="2.8" /> `PresetRegistry::get()` and rendering get a preset name that is not configured                                                                                                      |
+| `InvalidImageReferenceException`  | `InvalidArgumentException` | A vich loader gets an entity with no upload field using its mapping, several of them and no `field`, or a `field` using another mapping; no member of a chain loader accepts the reference                     |
+| `InvalidRouteException`           | `InvalidArgumentException` | <Since version="2.2" /> A private loader is rendered without a `route`; a `route` is given with a transformer that cannot serve it (Imgix, Glide with `public_cache`); a route parameter is named like a transformation parameter |
+| `InvalidTransformationException`  | `InvalidArgumentException` | <Since version="2.8" /> A transformer cannot apply a modifier; an art-direction entry has an unknown key or a value of the wrong type; a format (2.10) or a layout (2.10) is unknown                         |
+| `ImageNotFoundException`          | `RuntimeException`         | `ImageSourceInterface::readStream()` finds no file; `LocalTransformerInterface::serve()` finds no source, or the signature of the URL does not match                                                         |
+| `UndecodableImageException`       | `RuntimeException`         | `LocalTransformerInterface::serve()` reads a source that is not a decodable image: empty, truncated, or not an image                                                                                         |
+| `ImageSourceUnavailableException` | `RuntimeException`         | <Since version="2.4" /> A source cannot answer right now: unreachable storage, timeout, `5xx` or `429`. The image may exist                                                                                 |
+| `ImageProcessingException`        | `RuntimeException`         | The BlurHash placeholder cannot read the image stream                                                                                                                                                        |
+| `PurgeException`                  | `RuntimeException`         | `PurgableTransformerInterface::purge()` cannot clear the cache: the Glide cache storage fails to delete the variants, the Imgix API rejects the request                                                      |
+| `InvalidConfigurationException`   | `LogicException`           | The configuration is invalid, when the container is built; a Glide `sign_key` read from an environment variable is empty, at the first use of the transformer; `ImagePipeline::purge()` gets a transformer that cannot purge; `ImageServer::serve()` gets a transformer or a loader that cannot serve |
+| `InvalidMetadataException`        | `LogicException`           | `FlysystemRegistry::get()` gets the name of a Flysystem storage that does not exist                                                                                                                          |
+
+The methods of `ImageHelperInterface` list the exceptions a wrong argument throws in their `@throws` tags:
+`InvalidRouteException`, `InvalidTransformationException` and `PresetNotFoundException`. The component and the Twig
+functions call them, so they throw the same.
+
+## HTTP responses
+
+The image route and `ImageServer::serve()` turn the exceptions of serving into HTTP exceptions, keeping the original
+as the previous exception:
+
+| Exception                         | HTTP exception                     | Status | Cache                                                                                       |
+| --------------------------------- | ---------------------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| `ImageNotFoundException`          | `NotFoundHttpException`            | `404`  | [`cache_control.error_max_age`](/reference/configuration/#cache_control) (image route only) |
+| `UndecodableImageException`       | `NotFoundHttpException`            | `404`  | Same                                                                                        |
+| `ImageSourceUnavailableException` | `ServiceUnavailableHttpException`  | `503`  | Never cached, `Retry-After: 30`                                                             |
+
+The image route also answers `404` for an unknown loader or transformer (previous: `LoaderNotFoundException`,
+`TransformerNotFoundException`), a private loader, a loader that cannot be served and a transformer that cannot serve.
+See [Error responses](/reference/routes/#error-responses) to react to one cause only.

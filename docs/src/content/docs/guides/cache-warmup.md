@@ -5,6 +5,10 @@ sidebar:
     order: 13
 ---
 
+:::note[Added in 2.8]
+The `picasso:warmup` command.
+:::
+
 Glide renders a variant on its first request, and that visitor waits for it. `picasso:warmup` renders them ahead of time, the way pages render them: every URL of the `<picture>` (each srcset candidate of each format, the fallback, the [transformer placeholder](/guides/placeholders/)) is served through the bundle controller, which stores what it renders.
 
 ```bash
@@ -19,7 +23,7 @@ find public/uploads -name '*.jpg' | sed 's|^public/uploads/||' | php bin/console
 
 Already cached variants are served from the cache, so warming up again is cheap. With `defer_cache_write`, the variants are uploaded after each image. Missing or undecodable images are listed and make the command fail, after the others are warmed up.
 
-Only local transformers (Glide) can be warmed up: Imgix renders its variants on its own CDN, and the command warns when no URL is served by the bundle. Images of [private routes](/guides/private-images/) are skipped, since only your route serves them.
+Only local transformers (Glide) can be warmed up: Imgix renders its variants on its own CDN, and the command warns when no URL is served by the bundle. Images of [private](/guides/private-images/) loaders cannot be warmed up: only your routes serve them, so the command reports them as failures. See [Console commands](/reference/commands/) for every option.
 
 ## Purging
 

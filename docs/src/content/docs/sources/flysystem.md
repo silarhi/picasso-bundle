@@ -5,20 +5,21 @@ sidebar:
     order: 2
 ---
 
-Reads images via a [Flysystem](https://flysystem.thephpleague.com/) storage, supporting S3, GCS, Azure, and more.
+Reads images from a [Flysystem](https://flysystem.thephpleague.com/) storage: S3, Google Cloud Storage, Azure and the others Flysystem supports.
 
 ```bash
 composer require league/flysystem-bundle
 ```
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
-        my_s3:
+        products:
             type: flysystem
             storage: 'default.storage' # your Flysystem service ID
 ```
 
 ```twig
-<twig:Picasso:Image src="photo.jpg" loader="my_s3" width="800" height="600" alt="S3 image" />
+<twig:Picasso:Image src="shoe.jpg" loader="products" width="800" height="600" alt="Running shoe" />
 ```

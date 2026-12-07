@@ -5,6 +5,10 @@ sidebar:
     order: 4
 ---
 
+:::note[Added in 2.6]
+The `asset_mapper` loader.
+:::
+
 Reads the images [AssetMapper](https://symfony.com/doc/current/frontend/asset_mapper.html) maps, by their logical path: the same path you would give to `asset()`. Images keep living next to your styles and scripts, in `assets/` or any other AssetMapper path, and no directory is repeated in the Picasso configuration.
 
 ```bash
@@ -12,13 +16,15 @@ composer require symfony/asset-mapper
 ```
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
         asset_mapper: ~ # the type is inferred from the name
 ```
 
+The `src` is the logical path of the asset, `images/hero.jpg` for `assets/images/hero.jpg`:
+
 ```twig
-{# assets/images/hero.jpg #}
 <twig:Picasso:Image src="images/hero.jpg" loader="asset_mapper" sizes="100vw" alt="Hero" />
 ```
 

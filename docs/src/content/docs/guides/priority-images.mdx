@@ -24,6 +24,10 @@ Use it on **one** image per page, two at most: if everything is a priority, noth
 
 ## Preloading
 
+:::note[Added in 2.6]
+The `Link` header of priority images, and the `preload` option.
+:::
+
 With [`symfony/web-link`](https://symfony.com/doc/current/web_link.html) installed, a priority image is also preloaded: the bundle adds a `Link` header to the response, so the browser starts fetching the image before it has parsed the HTML down to the `<picture>`.
 
 ```bash

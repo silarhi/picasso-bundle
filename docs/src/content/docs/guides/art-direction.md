@@ -5,11 +5,16 @@ sidebar:
     order: 10
 ---
 
+:::note[Added in 2.8]
+The `artDirection` option.
+:::
+
 Responsive images serve the same picture at several sizes. Art direction changes the picture itself: a square crop of a wide hero on phones, a portrait photo in portrait orientation. The browser picks the first `<source>` whose `media` query matches, so art-directed sources come before the image's own.
 
 Give `artDirection` the sources by media query:
 
 ```twig
+{# templates/home/index.html.twig #}
 <twig:Picasso:Image
     src="hero.jpg"
     width="1600"
@@ -19,7 +24,7 @@ Give `artDirection` the sources by media query:
     artDirection="{{ {
         '(max-width: 640px)': {width: 640, height: 640, fit: 'crop-50-30'},
     } }}"
-    alt="Our team"
+    alt="The sales team"
 />
 ```
 
@@ -54,6 +59,7 @@ An entry inherits from the image every option it omits, so most only set what ch
 The loader and transformer are the image's. Another image (`src`, or a `context` naming another entity) is loaded with the same loader:
 
 ```twig
+{# templates/home/index.html.twig #}
 {{ picasso_image(src='banner-wide.jpg', sizes='100vw', artDirection={
     '(orientation: portrait)': {src: 'banner-tall.jpg', preset: 'portrait'},
 }, attributes={alt: 'Summer sale'}) }}

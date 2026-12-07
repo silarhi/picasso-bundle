@@ -18,6 +18,7 @@ Placeholders are opt-in: an image has none until you configure one.
 A tiny version of the image (10 px by default), blurred and compressed by your transformer: Glide renders it like any other variant, Imgix on its CDN. No extra dependency, and it is the closest to the real image. It costs one more request per image, for a few hundred bytes.
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     default_placeholder: blur
     placeholders:
@@ -30,13 +31,14 @@ picasso:
 
 ## BlurHash placeholder
 
-The image encoded as a [BlurHash](https://blurha.sh/), a short string of about 30 characters, decoded into a small PNG inlined in the page: no request at all, at the cost of reading the source once per image (the result is cached in the [`cache`](/reference/configuration/#cache) pool). The preview is a smooth gradient of the image's colours rather than a blurred image.
+The image encoded as a [BlurHash](https://blurha.sh/), a short string of about 30 characters, decoded into a small PNG inlined in the page: no request at all, at the cost of reading the source once per image (the result is cached in the [`cache`](/reference/configuration/#cache) pool). The preview is a smooth gradient of the image's colors rather than a blurred image.
 
 ```bash
 composer require kornrunner/blurhash imagine/imagine
 ```
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     default_placeholder: blurhash
     placeholders:
@@ -52,7 +54,7 @@ picasso:
 
 |                          | Transformer (LQIP)               | BlurHash                                |
 | ------------------------ | -------------------------------- | --------------------------------------- |
-| Looks like               | The image, blurred               | A gradient of its colours               |
+| Looks like               | The image, blurred               | A gradient of its colors                |
 | Extra request per image  | One, cacheable                   | None, inlined in the HTML               |
 | Cost on the server       | A tiny render on the first visit | Reads the source once, then cached      |
 | Extra packages           | None                             | `kornrunner/blurhash`, `imagine/imagine` |
@@ -61,6 +63,7 @@ picasso:
 ## Per image
 
 ```twig
+{# templates/article/show.html.twig #}
 {# The default placeholder from the config #}
 <twig:Picasso:Image src="photo.jpg" width="800" height="600" sizes="100vw" alt="Photo" />
 
@@ -78,17 +81,23 @@ picasso:
 
 ## Content-Security-Policy
 
+:::note[Added in 2.8]
+The `placeholder_onload` option and the `picasso_placeholder_script()` function.
+:::
+
 The `<img>` removes its placeholder once loaded with an inline handler, `onload="this.style.backgroundImage=''"`, so a transparent image does not keep the blurred preview behind it. A Content-Security-Policy without `'unsafe-inline'` in `script-src` blocks that handler. Two ways out:
 
 - Allow that one handler by its hash: `script-src 'unsafe-hashes' 'sha256-1Uctn8lpAP34M+/dPfakiZJMK89NdVABlbpu3PSMuT8='`.
 - Or turn the handler off, and render the bundle's script once in the `<head>`, with the nonce of your policy:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     placeholder_onload: false
 ```
 
 ```twig
+{# templates/base.html.twig #}
 <head>
     {{ picasso_placeholder_script(nonce=csp_nonce('script')) }}
 </head>
@@ -100,28 +109,33 @@ The placeholder itself is an inline `style` attribute, which `style-src` allows 
 
 ## Your own placeholder
 
-Implement `PlaceholderInterface`, for instance to use [ThumbHash](https://evanw.github.io/thumbhash/) or a dominant colour stored with the image:
+Implement `PlaceholderInterface`, for instance to use [ThumbHash](https://evanw.github.io/thumbhash/) or a dominant color stored with the image:
 
 ```php
+// src/Image/ThumbHashPlaceholder.php
+namespace App\Image;
+
 use Silarhi\PicassoBundle\Attribute\AsPlaceholder;
 use Silarhi\PicassoBundle\Dto\Image;
 use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Placeholder\PlaceholderInterface;
 
 #[AsPlaceholder('thumbhash')]
-class ThumbHashPlaceholder implements PlaceholderInterface
+final class ThumbHashPlaceholder implements PlaceholderInterface
 {
     public function generate(Image $image, ImageTransformation $transformation, array $context = []): string
     {
-        // Return a data URI (or a URL)
-        return 'data:image/png;base64,...';
+        // ... encode $image->resolveStream() as a ThumbHash, then decode it to $dataUri
+
+        return $dataUri; // a data URI, or a URL
     }
 }
 ```
 
-Or register an existing service:
+Or, for a class without the attribute, declare it in the configuration:
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     default_placeholder: thumbhash
     placeholders:

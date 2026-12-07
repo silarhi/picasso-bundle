@@ -206,7 +206,7 @@ $twig->addExtension(new PicassoExtension($imageHelper));
 Glide serves its images from the `picasso_image` route through `ImageController`, and the profiler panel needs the
 framework: register the bundle for those.
 
-Upgrading from 1.x? Follow [UPGRADE-2.0.md](UPGRADE-2.0.md), or the [upgrade guide](https://picasso-bundle.silarhi.dev/upgrade/from-1x/).
+Upgrading from 1.x? Follow [UPGRADE-2.0.md](UPGRADE-2.0.md), or the [upgrade guide](https://picasso-bundle.silarhi.dev/upgrading/2-x/).
 
 ## Quick Start
 

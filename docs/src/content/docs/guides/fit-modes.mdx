@@ -83,5 +83,5 @@ The focal point is in percent, not in pixels: it stays right whatever the resolu
 Set the default for every image with [`default_fit`](/reference/configuration/#default_fit), and override it per image with the `fit` prop or the `fit` argument of [`picasso_image_url()`](/reference/twig-functions/).
 
 :::note[With Imgix]
-[Imgix](/transformers/imgix/) maps the same values to its own modes: `contain` to `clip`, `cover` and `crop` to `crop`, `fill` to `fill`, which pads like Glide does. A focal point becomes `crop=focalpoint` with `fp-x`, `fp-y` (and `fp-z` for the zoom), a side or corner `crop=top,left` and the like. Any other value is passed to Imgix unchanged.
+[Imgix](/transformers/imgix/) maps the same values to its own modes: `contain` to `clip`, `cover` and `crop` to `crop`, `fill` to `fill`, which pads like Glide does. A focal point becomes `crop=focalpoint` with `fp-x`, `fp-y` (and `fp-z` for the zoom), a side or corner `crop=top,left` and the like. Any other value is passed to Imgix unchanged. Before 2.6, Imgix received focal points, sides and corners unchanged.
 :::

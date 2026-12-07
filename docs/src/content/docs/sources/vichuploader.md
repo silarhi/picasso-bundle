@@ -16,7 +16,9 @@ Both VichUploaderBundle `2.9+` and `3.0+` are supported. VichUploader v3 require
 A vich loader serves **one VichUploader mapping**. Name the loader after the mapping, and that is all the configuration it needs:
 
 ```yaml
+# config/packages/vich_uploader.yaml
 vich_uploader:
+    # ...
     mappings:
         product_image:
             upload_destination: '%kernel.project_dir%/public/uploads/products'
@@ -24,7 +26,10 @@ vich_uploader:
         user_avatar:
             upload_destination: avatars.storage # a Flysystem storage works too
             uri_prefix: /uploads/avatars
+```
 
+```yaml
+# config/packages/picasso.yaml
 picasso:
     loaders:
         product_image: { type: vich } # serves the "product_image" mapping
@@ -36,6 +41,7 @@ When VichUploader has a single mapping, `vich: ~` is enough: the loader serves t
 Pass the entity as `context`. The upload field is found from the loader's mapping:
 
 ```twig
+{# templates/product/show.html.twig #}
 <twig:Picasso:Image
     loader="product_image"
     context="{{ { entity: product } }}"

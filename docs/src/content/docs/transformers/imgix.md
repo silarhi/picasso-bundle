@@ -5,9 +5,10 @@ sidebar:
     order: 3
 ---
 
-[Imgix](https://imgix.com/) processes images via their CDN. No local processing is needed.
+[Imgix](https://imgix.com/) processes images on its CDN.
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         imgix:
@@ -23,9 +24,14 @@ Templates keep Glide's vocabulary whatever the transformer: [fit values](/guides
 
 ## Format negotiation
 
+:::note[Added in 2.10]
+The `auto_format` option.
+:::
+
 By default, an image gets a `<source>` per configured [format](/guides/responsive-images/#formats), each naming its format in its URLs (`fm=avif`, `fm=webp`), and the `<img>` the last one. Imgix can pick the format itself, from the `Accept` header of the browser: with `auto_format: true`, an image gets a plain `<img>` whose URLs carry `auto=format` and no `fm`, so its HTML holds one srcset instead of three.
 
 ```yaml
+# config/packages/picasso.yaml
 picasso:
     transformers:
         imgix:

@@ -1,7 +1,9 @@
 # Upgrading from 1.x to 2.0
 
 This guide lists every backward-incompatible change of PicassoBundle 2.0 and what to do about it. See the
-[CHANGELOG](CHANGELOG.md#200---2026-10-02) for the full list of changes, including new features.
+[CHANGELOG](CHANGELOG.md#200---2026-10-02) for the full list of changes, including new features, and
+[Upgrading within 2.x](https://picasso-bundle.silarhi.dev/upgrading/2-x/#upgrading-within-2x) for the changes of the
+2.x releases that need an action from you.
 
 Most applications only need the first two steps: update the dependencies, then split the loaders that read several
 directories or VichUploader mappings. Templates do not change when the former loader names are kept as chains.
@@ -117,6 +119,25 @@ Without configured [URL aliases](https://picasso-bundle.silarhi.dev/reference/ro
 `ImageController` also takes the `cache_control` configuration as its third argument. `LegacyUrlController` is new in
 2.0 and internal.
 
+### Loader constructors
+
+Only relevant if you build loaders by hand. `FilesystemLoader` takes the one directory it reads, a `string $path`,
+instead of an `array $paths`. `VichUploaderLoader` takes the mapping it serves and that mapping's upload destination
+after the mapping helper:
+
+```diff
+-new FilesystemLoader([$uploadsDir, $assetsDir]);
++new FilesystemLoader($uploadsDir);
+
+ new VichUploaderLoader(
+     $vichStorage,
+     $mappingHelper,
++    'product_image', // the VichUploader mapping
++    $productImageUploadDestination, // its upload_destination: a directory, or a Flysystem storage name
+     $flysystemRegistry,
+ );
+```
+
 ### `VichMappingHelperInterface`
 
 Only relevant if you implement or decorate it. `getFilePropertyName()` and `getUploadDestination()` are replaced by
@@ -130,7 +151,7 @@ Nothing to configure, but worth knowing before deploying:
 - **1.x URLs carrying `_metadata`** (images from multi-directory or multi-mapping loaders) answer
   `301 Moved Permanently` to the same image and transformation under the loader now reading their source, whatever its
   name has become. Each redirect triggers a deprecation, so your logs tell when they stop being requested; support ends
-  in 3.0. A source no loader reads any more answers `404`: declare a loader for it. See [1.x URLs](https://picasso-bundle.silarhi.dev/upgrade/from-1x/#1x-urls).
+  in 3.0. A source no loader reads any more answers `404`: declare a loader for it. See [1.x URLs](https://picasso-bundle.silarhi.dev/upgrading/2-x/#1x-urls).
 - **1.x URLs without `_metadata`** keep working as long as their loader name still exists (kept as a chain, or as a
   loader).
 - New Glide URLs are stable across renders (no more random `_metadata`), so browsers and CDNs cache them.
@@ -156,7 +177,7 @@ picasso:
 ```
 
 `cache_control.immutable: false` drops `immutable` only. If you replace source files behind unchanged paths, purge the
-variants after each change (see [Cache Purge](https://picasso-bundle.silarhi.dev/guides/cache-purge/)).
+variants after each change (see [Cache purge](https://picasso-bundle.silarhi.dev/guides/cache-purge/)).
 
 ### `_untransformed` public-cache segment
 
@@ -171,7 +192,7 @@ an empty params segment now answer `404` instead of looping through redirects:
 In 1.x such URLs looped through redirects instead of serving the image, so no working URL is lost. Only code or web
 server rules building these paths by hand need updating.
 
-### Other behaviour changes
+### Other behavior changes
 
 - Glide purges throw a `PurgeException` when the cache storage cannot delete the variants, instead of failing silently.
   Catch it where purges must not break the calling code.
