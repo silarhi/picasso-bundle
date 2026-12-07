@@ -276,6 +276,7 @@ picasso:
 
 :::tip
 The `type` option for loaders, transformers, and placeholders is automatically inferred from the key name
-when it matches a known type (`filesystem`, `flysystem`, `vich`, `url`, `glide`, `imgix`, `transformer`, `blurhash`).
+when it matches a known type (`filesystem`, `flysystem`, `vich`, `url`, `asset_mapper`, `glide`, `imgix`,
+`transformer`, `blurhash`, `service`).
 Use `type` explicitly only when your key name differs from the type.
 :::

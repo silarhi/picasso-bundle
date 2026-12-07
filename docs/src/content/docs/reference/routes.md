@@ -2,7 +2,7 @@
 title: 'Routes, URLs and errors'
 description: 'The image route, URL aliases, and the responses of the image controller.'
 sidebar:
-    order: 3
+    order: 4
 ---
 
 The bundle registers a route for on-demand image transformation (used by Glide and other local transformers):

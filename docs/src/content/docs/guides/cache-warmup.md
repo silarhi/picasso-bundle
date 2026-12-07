@@ -14,7 +14,7 @@ php bin/console picasso:warmup products/shoe.jpg products/bag.jpg --loader=uploa
 Each `--preset` renders the images once more; without one, give the options of the component instead (`--width`, `--height`, `--sizes`, `--fit`, `--quality`). Paths are read from the standard input when no argument is given, one per line:
 
 ```bash
-find public/uploads -name '*.jpg' -printf '%P\n' | php bin/console picasso:warmup --loader=uploads --preset=card
+find public/uploads -name '*.jpg' | sed 's|^public/uploads/||' | php bin/console picasso:warmup --loader=uploads --preset=card
 ```
 
 Already cached variants are served from the cache, so warming up again is cheap. With `defer_cache_write`, the variants are uploaded after each image. Missing or undecodable images are listed and make the command fail, after the others are warmed up.

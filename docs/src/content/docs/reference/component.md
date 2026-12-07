@@ -80,11 +80,11 @@ space.
 Metadata resolution (reading the image stream to detect dimensions) is
 controlled at three levels, with this precedence: **runtime > per-loader > global**.
 
-| Level      | Option             | Default                                        |
-| ---------- | ------------------ | ---------------------------------------------- |
-| Global     | `resolve_metadata` | `false`                                        |
-| Per-loader | `resolve_metadata` | `null` (inherit global); `true` for filesystem |
-| Runtime    | `resolveMetadata`  | `null` (inherit per-loader/global)             |
+| Level      | Option             | Default                                                         |
+| ---------- | ------------------ | --------------------------------------------------------------- |
+| Global     | `resolve_metadata` | `false`                                                         |
+| Per-loader | `resolve_metadata` | `null` (inherit global); `true` for filesystem and asset_mapper |
+| Runtime    | `resolveMetadata`  | `null` (inherit per-loader/global)                              |
 
 ```twig
 {# Force metadata resolution for this image, regardless of config #}
@@ -94,7 +94,7 @@ controlled at three levels, with this precedence: **runtime > per-loader > globa
 <twig:Picasso:Image src="photo.jpg" resolveMetadata="{{ false }}" width="800" height="600" alt="Photo" />
 ```
 
-Filesystem loaders default to `resolve_metadata: true` because reading
+Filesystem and AssetMapper loaders default to `resolve_metadata: true` because reading
 local files is cheap. For remote loaders (URL, Flysystem with remote
 backends), it defaults to `false` to avoid unnecessary network requests.
 
