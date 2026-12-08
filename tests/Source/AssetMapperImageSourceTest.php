@@ -19,10 +19,22 @@ use Silarhi\PicassoBundle\Exception\ImageNotFoundException;
 use Silarhi\PicassoBundle\Source\AssetMapperImageSource;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\AssetMapper\MappedAsset;
+use Symfony\Component\Filesystem\Filesystem;
 
 class AssetMapperImageSourceTest extends TestCase
 {
     private const PHOTO = __DIR__ . '/../Fixtures/photo.jpg';
+
+    private const PIXEL = __DIR__ . '/../Fixtures/pixel.gif';
+
+    private ?string $public = null;
+
+    protected function tearDown(): void
+    {
+        if (null !== $this->public) {
+            (new Filesystem())->remove($this->public);
+        }
+    }
 
     public function testFindsAMappedAssetByItsLogicalPath(): void
     {
@@ -61,13 +73,63 @@ class AssetMapperImageSourceTest extends TestCase
         (new AssetMapperImageSource($assetMapper))->readStream('images/gone.jpg');
     }
 
+    public function testReadsTheCompiledCopyWhenTheSourcesAreNotDeployed(): void
+    {
+        $assetMapper = $this->createMock(AssetMapperInterface::class);
+        $assetMapper->method('getPublicPath')->willReturnMap([['images/hero.gif', '/assets/images/hero-7d9e1b2c.gif']]);
+        $assetMapper->expects(self::never())->method('getAsset');
+        $source = new AssetMapperImageSource($assetMapper, $this->publicDirectory());
+
+        self::assertTrue($source->exists('images/hero.gif'));
+        $stream = $source->readStream('images/hero.gif');
+        self::assertSame(file_get_contents(self::PIXEL), stream_get_contents($stream));
+        fclose($stream);
+    }
+
+    public function testReadsTheSourceFileWhenTheAssetsAreNotCompiled(): void
+    {
+        // Without a compiled manifest, AssetMapper gives the public path of the asset, which is not written yet
+        $assetMapper = self::createStub(AssetMapperInterface::class);
+        $assetMapper->method('getPublicPath')->willReturn('/assets/images/photo-3f2a1c.jpg');
+        $assetMapper->method('getAsset')->willReturn(new MappedAsset('images/photo.jpg', self::PHOTO));
+        $source = new AssetMapperImageSource($assetMapper, $this->publicDirectory());
+
+        self::assertTrue($source->exists('images/photo.jpg'));
+        $stream = $source->readStream('images/photo.jpg');
+        self::assertSame(file_get_contents(self::PHOTO), stream_get_contents($stream));
+        fclose($stream);
+    }
+
+    public function testAnAssetNeitherCompiledNorMappedIsMissing(): void
+    {
+        $source = new AssetMapperImageSource(self::createStub(AssetMapperInterface::class), $this->publicDirectory());
+
+        self::assertFalse($source->exists('images/missing.gif'));
+        $this->expectException(ImageNotFoundException::class);
+        $source->readStream('images/missing.gif');
+    }
+
+    public function testTheVersionIsAHashOfThePublicPath(): void
+    {
+        $assetMapper = self::createStub(AssetMapperInterface::class);
+        $assetMapper->method('getPublicPath')->willReturnMap([['images/hero.gif', '/assets/images/hero-7d9e1b2c.gif']]);
+        $source = new AssetMapperImageSource($assetMapper);
+
+        self::assertSame(hash('xxh3', '/assets/images/hero-7d9e1b2c.gif'), $source->version('/images/hero.gif'));
+        self::assertNull($source->version('images/missing.gif'));
+    }
+
     #[DataProvider('unsafePaths')]
     public function testUnsafePathsAreMissingWithoutAskingAssetMapper(string $path): void
     {
         $assetMapper = $this->createMock(AssetMapperInterface::class);
         $assetMapper->expects(self::never())->method('getAsset');
+        $assetMapper->expects(self::never())->method('getPublicPath');
 
-        self::assertFalse((new AssetMapperImageSource($assetMapper))->exists($path));
+        $source = new AssetMapperImageSource($assetMapper, $this->publicDirectory());
+
+        self::assertFalse($source->exists($path));
+        self::assertNull($source->version($path));
     }
 
     /**
@@ -81,6 +143,17 @@ class AssetMapperImageSourceTest extends TestCase
         yield 'leading parent directory' => ['../.env'];
         yield 'backslashes' => ['images\\..\\..\\.env'];
         yield 'null byte' => ["images/photo.jpg\0.png"];
+    }
+
+    /**
+     * A public directory holding the compiled copy of "images/hero.gif".
+     */
+    private function publicDirectory(): string
+    {
+        $this->public ??= sys_get_temp_dir() . '/picasso-asset-mapper-' . bin2hex(random_bytes(4));
+        (new Filesystem())->copy(self::PIXEL, $this->public . '/assets/images/hero-7d9e1b2c.gif');
+
+        return $this->public;
     }
 
     private function assetMapper(): AssetMapperInterface

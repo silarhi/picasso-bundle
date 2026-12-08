@@ -134,6 +134,21 @@ class BundleWiringTest extends TestCase
         $this->loadExtension(['loaders' => ['vich' => ['path' => '/tmp']]]);
     }
 
+    public function testManifestIsOnlySupportedByFilesystemLoaders(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Loader "asset_mapper": the "manifest" option is only supported by filesystem loaders.');
+
+        $this->loadExtension(['loaders' => ['asset_mapper' => ['manifest' => '/tmp/manifest.json']]]);
+    }
+
+    public function testFilesystemLoaderReceivesItsManifest(): void
+    {
+        $container = $this->loadExtension(['loaders' => ['assets' => ['type' => 'filesystem', 'path' => '/app/public', 'manifest' => '/app/public/build/manifest.json']]]);
+
+        self::assertSame(['/app/public', '/app/public/build/manifest.json'], $container->getDefinition('picasso.loader.assets')->getArguments());
+    }
+
     public function testMappingIsOnlySupportedByVichLoaders(): void
     {
         $this->expectException(InvalidConfigurationException::class);

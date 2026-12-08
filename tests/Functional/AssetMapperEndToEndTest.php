@@ -39,6 +39,8 @@ class AssetMapperEndToEndTest extends KernelTestCase
         self::assertNotNull($data->width);
         self::assertNotNull($data->fallbackSrc);
         self::assertStringStartsWith('/image/glide/asset_mapper/images/photo.jpg?', $data->fallbackSrc);
+        // The digest of the asset is its version: its variants change with its content
+        self::assertStringContainsString('v=', $data->fallbackSrc);
 
         $response = self::$kernel?->handle(Request::create($data->fallbackSrc));
         assert($response instanceof \Symfony\Component\HttpFoundation\Response);

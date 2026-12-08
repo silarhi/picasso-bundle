@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Silarhi\PicassoBundle\Loader;
 
 use function count;
+use function dirname;
 use function hash;
 use function preg_match;
 
@@ -21,17 +22,20 @@ use Silarhi\PicassoBundle\Dto\Image;
 use Silarhi\PicassoBundle\Dto\ImageReference;
 use Silarhi\PicassoBundle\Source\LocalImageSource;
 
+use function str_contains;
 use function str_starts_with;
 use function strcspn;
 use function strlen;
+use function strpos;
 use function substr;
 
 /**
- * Reads images from one local directory.
+ * Reads images from one local directory, by their path relative to it.
  *
- * A path may be a URL path from `asset()` or a manifest: its query string and
- * fragment are not part of the file name. The query string (`?d12f1ae5`, `?v=3`)
- * becomes the version of the image, so its variants change with it.
+ * With a JSON manifest (Webpack Encore's, Reprise's, or AssetMapper's compiled one), a path the manifest lists is read
+ * from the built file it maps to ("build/logo.png" → "build/logo.3f2a1c.png"): templates give logical paths, and the
+ * hash in the file name changes the variants with the content. A query string in the public path (`?d12f1ae5`, `?v=3`)
+ * becomes the version of the image, so its variants change with it too.
  */
 final readonly class FilesystemLoader implements ServableLoaderInterface
 {
@@ -49,17 +53,33 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
 
     private LocalImageSource $source;
 
-    public function __construct(string $path)
+    private ?JsonManifest $manifest;
+
+    /**
+     * Directory of the manifest relative to the loader directory ("build" for public/build/manifest.json), the
+     * segment from which a public path is a file path; null when the manifest lies elsewhere.
+     */
+    private ?string $manifestDirectory;
+
+    /**
+     * @param string      $path     Directory the images are read from
+     * @param string|null $manifest JSON manifest mapping logical paths to the public paths of built files, which are
+     *                              read from this directory (e.g. "%kernel.project_dir%/public/build/manifest.json")
+     */
+    public function __construct(string $path, ?string $manifest = null)
     {
         $this->source = new LocalImageSource($path);
+        $this->manifest = null !== $manifest ? new JsonManifest($manifest) : null;
+        $this->manifestDirectory = null !== $manifest ? $this->relativeDirectory($path, dirname($manifest)) : null;
     }
 
     public function load(ImageReference $reference, bool $withMetadata = false): Image
     {
-        $path = $reference->path ?? '';
-        $end = strcspn($path, '?#');
-        $version = $this->version(substr($path, $end));
-        $path = ltrim(substr($path, 0, $end), '/');
+        $path = ltrim($reference->path ?? '', '/');
+        $version = null;
+        if ($this->manifest instanceof JsonManifest) {
+            [$path, $version] = $this->resolveManifestPath($this->manifest, $path);
+        }
 
         if (!$this->source->exists($path)) {
             return new Image(path: $path, version: $version);
@@ -69,7 +89,7 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
     }
 
     /**
-     * The version a query string stands for, null without one:
+     * The version the query string of a public path stands for, null without one:
      *
      * - the query itself when it is a token safe in URLs and file names (`?d12f1ae5`);
      * - the value of a lone `v` param when it is such a token (`?v=3`);
@@ -103,6 +123,66 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
         sort($params, \SORT_STRING);
 
         return hash('xxh3', implode('&', $params));
+    }
+
+    /**
+     * The built file a manifest maps a logical path to and its version, from the query string of the public path, or
+     * the path unchanged and no version when the manifest does not list it.
+     *
+     * A public path holds what precedes the build directory in URLs: a base path ("/myapp/build/logo.3f2a1c.png", for
+     * an application in a subdirectory) or a CDN origin ("https://cdn.example.com/build/…"). The file path starts at
+     * the manifest's directory; should that name appear several times, the first file path that exists wins.
+     *
+     * @return array{string, string|null} The file path and the version
+     */
+    private function resolveManifestPath(JsonManifest $manifest, string $path): array
+    {
+        $publicPath = $manifest->get($path);
+        if (null === $publicPath) {
+            return [$path, null];
+        }
+
+        $end = strcspn($publicPath, '?#');
+        $url = substr($publicPath, 0, $end);
+        if (str_starts_with($url, '//') || str_contains($url, '://')) {
+            $url = (string) parse_url($url, \PHP_URL_PATH);
+        }
+        $url = '/' . ltrim($url, '/');
+
+        $candidates = [];
+        if (null !== $this->manifestDirectory && '' !== $this->manifestDirectory) {
+            $needle = '/' . $this->manifestDirectory . '/';
+            for ($position = strpos($url, $needle); false !== $position; $position = strpos($url, $needle, $position + 1)) {
+                $candidates[] = substr($url, $position + 1);
+            }
+        }
+
+        $file = $candidates[0] ?? ltrim($url, '/');
+        if (count($candidates) > 1) {
+            foreach ($candidates as $candidate) {
+                if ($this->source->exists($candidate)) {
+                    $file = $candidate;
+                    break;
+                }
+            }
+        }
+
+        return [$file, $this->version(substr($publicPath, $end))];
+    }
+
+    /**
+     * The path of a directory relative to another one, "" when they are the same, null when it lies outside.
+     */
+    private function relativeDirectory(string $root, string $directory): ?string
+    {
+        $root = rtrim(str_replace('\\', '/', $root), '/');
+        $directory = rtrim(str_replace('\\', '/', $directory), '/');
+
+        if ($directory === $root) {
+            return '';
+        }
+
+        return str_starts_with($directory, $root . '/') ? substr($directory, strlen($root) + 1) : null;
     }
 
     public function getSource(): LocalImageSource

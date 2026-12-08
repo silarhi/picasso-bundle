@@ -112,6 +112,7 @@ picasso:
             enabled: true # false skips this loader without removing it
             type: filesystem # inferred from key name
             path: '%kernel.project_dir%/public/uploads' # one directory per loader
+            # manifest: ~  # JSON manifest of a front-end build: logical paths are read from the built files
             # resolve_metadata: ~  # auto-set to true for filesystem loaders
             # url_alias: ~  # name of this loader in image URLs (see Routes)
             # default_placeholder: ~  # overrides the global default_placeholder for this loader
@@ -372,6 +373,7 @@ See [Image sources](/sources/filesystem/).
 | `enabled`             | `bool`         | `true`  | All            | `false` skips the entry without removing it                                                         |
 | `type`                | `?string`      | `null`  | All            | `filesystem`, `flysystem`, `vich`, `url`, `asset_mapper` (<Since version="2.6" />) or `chain`. `null`: the key, when it is one of them |
 | `path`                | `?string`      | `null`  | `filesystem`   | The directory the images are read from. Required                                                    |
+| `manifest`            | `?string`      | `null`  | `filesystem`   | <Since version="2.13" /> JSON manifest of a front-end build (Encore, AssetMapper): the paths it lists are read from the built files they map to ([Build manifests](/sources/filesystem/#build-manifests)) |
 | `storage`             | `?string`      | `null`  | `flysystem`    | Flysystem storage service ID. Required                                                              |
 | `mapping`             | `?string`      | `null`  | `vich`         | VichUploader mapping. `null`: the loader name when it is a mapping, else the only mapping           |
 | `http_client`         | `?string`      | `null`  | `url`          | PSR-18 client service ID. `null`: `psr18.http_client`                                               |

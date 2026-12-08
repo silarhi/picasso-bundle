@@ -422,6 +422,10 @@ final class PicassoBundle extends AbstractBundle
                                 ->defaultNull()
                                 ->info('Directory a filesystem loader reads images from.')
                             ->end()
+                            ->scalarNode('manifest')
+                                ->defaultNull()
+                                ->info('JSON manifest of a front-end build (Webpack Encore, AssetMapper) a filesystem loader looks paths up in, to read the built files they map to (e.g. "%kernel.project_dir%/public/build/manifest.json").')
+                            ->end()
                             ->variableNode('paths')
                                 ->defaultNull()
                                 ->info('Removed in 2.0: declare one filesystem loader per directory, each with its own "path".')
@@ -598,7 +602,7 @@ final class PicassoBundle extends AbstractBundle
          *     default_layout: string|null,
          *     presets: array<string, array{width: int|null, height: int|null, sizes: string|null, quality: int|null, fit: string|null, placeholder: string|bool|null, loader: string|null, transformer: string|null, modifiers: array<string, int|string>, formats: list<string>, layout: string|null}>,
          *     placeholders: array<string, array{enabled: bool, type: string|null, size: int, blur: int|null, quality: int|null, fit: string|null, format: string|null, components_x: int, components_y: int, driver: string, service: string|null}>,
-         *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
+         *     loaders: array<string, array{enabled: bool, type: string|null, path: string|null, manifest: string|null, paths: mixed, loaders: list<string>, mapping: string|null, storage: string|null, http_client: string|null, request_factory: string|null, allowed_hosts: list<string>, default_placeholder: string|null, default_transformer: string|null, url_alias: string|null, private: bool, resolve_metadata: bool|null}>,
          *     transformers: array<string, array{enabled: bool, type: string|null, sign_key: string|list<string>|null, cache: string|null, driver: string, max_image_size: int|null, watermarks: string|null, base_url: string|null, api_key: string|null, http_client: string|null, request_factory: string|null, stream_factory: string|null, auto_format: bool, service: string|null, url_alias: string|null, defer_cache_write: bool, lock: array{enabled: bool, factory: string, ttl: float|int, wait: float|int}, public_cache: array{enabled: bool, prefix: string}}>
          * } $config
          */
@@ -656,6 +660,10 @@ final class PicassoBundle extends AbstractBundle
                 throw new Exception\InvalidConfigurationException(sprintf('Loader "%s": the "path" option is only supported by filesystem loaders.', $name));
             }
 
+            if (null !== $loaderConfig['manifest'] && 'filesystem' !== $type) {
+                throw new Exception\InvalidConfigurationException(sprintf('Loader "%s": the "manifest" option is only supported by filesystem loaders.', $name));
+            }
+
             if (null !== $loaderConfig['mapping'] && 'vich' !== $type) {
                 throw new Exception\InvalidConfigurationException(sprintf('Loader "%s": the "mapping" option is only supported by vich loaders.', $name));
             }
@@ -700,7 +708,7 @@ final class PicassoBundle extends AbstractBundle
                     }
 
                     $services->set('picasso.loader.' . $name, FilesystemLoader::class)
-                        ->args([$loaderConfig['path']])
+                        ->args([$loaderConfig['path'], '' !== $loaderConfig['manifest'] ? $loaderConfig['manifest'] : null])
                         ->tag('picasso.loader', $tag);
                     $loaderRoots[$loaderConfig['path']] ??= $name;
                     break;
@@ -732,7 +740,8 @@ final class PicassoBundle extends AbstractBundle
                     }
 
                     $services->set('picasso.loader.' . $name, AssetMapperLoader::class)
-                        ->args([service('asset_mapper')])
+                        // Compiled assets are read from the public directory when the sources are not deployed
+                        ->args([service('asset_mapper'), service('asset_mapper.local_public_assets_filesystem')->nullOnInvalid()])
                         ->tag('picasso.loader', $tag);
                     break;
 
