@@ -436,5 +436,6 @@ Stores the variants where the web server, or a CDN, serves them without PHP. See
 :::tip
 The `type` of a loader, transformer or placeholder is inferred from its key when the key is a type name
 (`filesystem`, `flysystem`, `vich`, `url`, `asset_mapper`, `glide`, `imgix`, `transformer`, `blurhash`, `service`). Set
-`type` when the key is another name.
+`type` when the key is another name. An entry that only needs its type can be written as that type
+(<Since version="2.12" />): `product_image: vich` is `product_image: { type: vich }`.
 :::

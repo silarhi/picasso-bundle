@@ -742,6 +742,30 @@ class ConfigurationTest extends TestCase
         self::assertNull($config['loaders']['filesystem']['type']);
     }
 
+    public function testATypeAloneIsTheTypeOfTheEntry(): void
+    {
+        $config = $this->processConfig([
+            'loaders' => ['pdf' => 'vich', 'remote' => 'url'],
+            'transformers' => ['cdn' => 'imgix'],
+            'placeholders' => ['blur' => 'transformer'],
+        ]);
+
+        self::assertSame('vich', $config['loaders']['pdf']['type']);
+        self::assertNull($config['loaders']['pdf']['mapping']);
+        self::assertTrue($config['loaders']['pdf']['enabled']);
+        self::assertSame('url', $config['loaders']['remote']['type']);
+        self::assertSame('imgix', $config['transformers']['cdn']['type']);
+        self::assertSame('transformer', $config['placeholders']['blur']['type']);
+    }
+
+    public function testATypeAloneMustBeAKnownType(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"picasso.loaders.pdf.type"');
+
+        $this->processConfig(['loaders' => ['pdf' => 'vichuploader']]);
+    }
+
     public function testDisabledLoaderConfig(): void
     {
         $config = $this->processConfig([

@@ -304,6 +304,8 @@ final class PicassoBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
+                        // A type alone is the entry's type: "pdf: vich" is "pdf: { type: vich }"
+                        ->beforeNormalization()->ifString()->then(static fn (string $type): array => ['type' => $type])->end()
                         ->children()
                             ->booleanNode('enabled')->defaultTrue()->end()
                             ->enumNode('type')
@@ -407,6 +409,8 @@ final class PicassoBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
+                        // A type alone is the entry's type: "pdf: vich" is "pdf: { type: vich }"
+                        ->beforeNormalization()->ifString()->then(static fn (string $type): array => ['type' => $type])->end()
                         ->children()
                             ->booleanNode('enabled')->defaultTrue()->end()
                             ->enumNode('type')
@@ -490,6 +494,8 @@ final class PicassoBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->defaultValue([])
                     ->arrayPrototype()
+                        // A type alone is the entry's type: "pdf: vich" is "pdf: { type: vich }"
+                        ->beforeNormalization()->ifString()->then(static fn (string $type): array => ['type' => $type])->end()
                         ->children()
                             ->booleanNode('enabled')->defaultTrue()->end()
                             ->enumNode('type')

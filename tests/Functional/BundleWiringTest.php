@@ -29,6 +29,7 @@ use Silarhi\PicassoBundle\DataCollector\CollectingImageHelper;
 use Silarhi\PicassoBundle\DataCollector\CollectingMetadataGuesser;
 use Silarhi\PicassoBundle\DataCollector\PicassoDataCollector;
 use Silarhi\PicassoBundle\DependencyInjection\PresetModifiersPass;
+use Silarhi\PicassoBundle\DependencyInjection\VichLoaderPass;
 use Silarhi\PicassoBundle\Dto\Image;
 use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Exception\InvalidConfigurationException;
@@ -139,6 +140,16 @@ class BundleWiringTest extends TestCase
         $this->expectExceptionMessage('Loader "filesystem": the "mapping" option is only supported by vich loaders.');
 
         $this->loadExtension(['loaders' => ['filesystem' => ['path' => '/tmp', 'mapping' => 'product_image']]]);
+    }
+
+    public function testALoaderDeclaredByItsTypeAloneIsWired(): void
+    {
+        $container = $this->loadExtension(['loaders' => ['pdf' => 'vich']]);
+
+        $definition = $container->getDefinition('picasso.loader.pdf');
+        self::assertSame(VichUploaderLoader::class, $definition->getClass());
+        // The mapping is resolved later by VichLoaderPass: the loader name, when it is a mapping
+        self::assertTrue($definition->hasTag(VichLoaderPass::TAG));
     }
 
     public function testChainLoaderIsWired(): void
