@@ -88,10 +88,22 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
     private const OPTION_PARAMS = ['w', 'h', 'fm', 'q', 'fit', 'blur', 'dpr'];
 
     /**
-     * Transformation params {@see mapToGlideParams()} can emit. Used to tell a
-     * public-cache params segment apart from a plain image filename.
+     * Transformation params {@see mapToGlideParams()} can emit.
      */
     private const TRANSFORMATION_PARAMS = [...self::OPTION_PARAMS, ...self::MODIFIERS];
+
+    /**
+     * The param carrying the version of the original ({@see Image::$version}).
+     * Glide does not know it: it only tells the variants of two versions apart,
+     * in the URL and in the cache.
+     */
+    private const VERSION_PARAM = 'v';
+
+    /**
+     * Params a public-cache params segment may hold. Used to tell it apart from
+     * a plain image filename.
+     */
+    private const SEGMENT_PARAMS = [...self::TRANSFORMATION_PARAMS, self::VERSION_PARAM];
 
     /**
      * Characters a modifier value may hold in public-cache mode, where params are
@@ -103,7 +115,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
      * Route parameters that would collide with the query string of a routed image
      * URL: the transformation params, the signature, and the URL fragment.
      */
-    private const RESERVED_ROUTE_PARAMETERS = [...self::TRANSFORMATION_PARAMS, 's', '_fragment'];
+    private const RESERVED_ROUTE_PARAMETERS = [...self::SEGMENT_PARAMS, 's', '_fragment'];
 
     /**
      * Reserved params segment of an untransformed image in public-cache mode.
@@ -313,6 +325,9 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
     {
         $path = $image->path ?? '';
         $glideParams = $this->mapToGlideParams($transformation);
+        if (null !== $image->version && '' !== $image->version) {
+            $glideParams[self::VERSION_PARAM] = $this->versionToken($image->version);
+        }
         /** @var string $loaderName */
         $loaderName = $context['loader'] ?? throw new LoaderNotFoundException('The "loader" key is required in the context array.');
         /** @var string $transformerName */
@@ -455,6 +470,20 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
         // The server is shared by every request of a long-running process, so
         // each request picks its cache storage.
         $this->server->setCache($this->cacheStorage);
+
+        // Glide's own cache path leaves out the params it does not know, the
+        // version included: put it in the file name, next to the other variants
+        // of the image, so a purge of the image still reaches them.
+        $version = null === $cachePathCallable ? $this->stringParam($params, self::VERSION_PARAM) : null;
+        if (null !== $version && '' !== $version) {
+            try {
+                $versionedCachePath = $this->versionedCachePath($this->server->getCachePath($path, $params), $this->versionToken($version));
+            } catch (FileNotFoundException $e) {
+                throw new ImageNotFoundException('Image not found.', $e->getCode(), previous: $e);
+            }
+
+            $this->server->setCachePathCallable(fn (): string => $versionedCachePath);
+        }
 
         try {
             $cachePath = $this->server->getCachePath($path, $params);
@@ -762,7 +791,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
                 return false;
             }
 
-            if (!in_array(substr($pair, 0, $separatorPos), self::TRANSFORMATION_PARAMS, true)) {
+            if (!in_array(substr($pair, 0, $separatorPos), self::SEGMENT_PARAMS, true)) {
                 return false;
             }
         }
@@ -825,7 +854,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
     private function buildCanonicalUrl(string $path, array $params, array $context): string
     {
         return $this->url(
-            new Image(path: $path),
+            new Image(path: $path, version: $this->stringParam($params, self::VERSION_PARAM)),
             new ImageTransformation(
                 width: $this->intParam($params, 'w'),
                 height: $this->intParam($params, 'h'),
@@ -844,6 +873,26 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
             ),
             $context,
         );
+    }
+
+    /**
+     * A version as it goes into URLs and file names: as is when it only holds
+     * characters a public-cache params segment accepts, else a hash of it.
+     */
+    private function versionToken(string $version): string
+    {
+        return 1 === preg_match(self::PUBLIC_CACHE_VALUE, $version) ? $version : hash('xxh3', $version);
+    }
+
+    /**
+     * Glide's cache path of a variant, its file name prefixed with the version: "photo.jpg/v3f2a-<hash>".
+     */
+    private function versionedCachePath(string $cachePath, string $version): string
+    {
+        $slash = strrpos($cachePath, '/');
+        $filename = false === $slash ? $cachePath : substr($cachePath, $slash + 1);
+
+        return substr($cachePath, 0, false === $slash ? 0 : $slash + 1) . self::VERSION_PARAM . $version . '-' . $filename;
     }
 
     /**

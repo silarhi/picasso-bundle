@@ -746,6 +746,60 @@ class GlideTransformerServeTest extends TestCase
         self::assertSame(Response::HTTP_OK, $followed->getStatusCode(), 'A legacy redirect must not lead to another redirect.');
     }
 
+    public function testServeKeepsTheVariantsOfEachVersionApart(): void
+    {
+        $this->copyFixtureToSource('photos/photo.jpg');
+        $transformer = $this->createTransformer($this->tempDir . '/cache');
+        $context = ['transformer' => 'glide', 'loader' => 'filesystem'];
+        $transformation = new ImageTransformation(width: 10, format: 'webp');
+
+        foreach ([null, 'a1', 'b2'] as $version) {
+            $url = $transformer->url(new Image(path: 'photos/photo.jpg', version: $version), $transformation, $context);
+            self::assertSame(Response::HTTP_OK, $this->serveUrl($transformer, $url)->getStatusCode());
+        }
+
+        // One variant per version, side by side in the folder of the image
+        $files = glob($this->tempDir . '/cache/photos/photo.jpg/*');
+        self::assertIsArray($files);
+        $variants = array_map(basename(...), $files);
+        sort($variants);
+        self::assertCount(3, $variants);
+        self::assertStringStartsWith('va1-', $variants[1]);
+        self::assertStringStartsWith('vb2-', $variants[2]);
+        self::assertSame($variants[0], substr($variants[1], 4));
+
+        // So purging the image reaches every version
+        $this->createTransformer($this->tempDir . '/cache')->purge('photos/photo.jpg', $context);
+        self::assertDirectoryDoesNotExist($this->tempDir . '/cache/photos/photo.jpg');
+    }
+
+    public function testServeStoresEachVersionUnderItsOwnPublicCacheFilename(): void
+    {
+        $this->copyFixtureToSource('photo.jpg');
+        $transformer = $this->createTransformer($this->tempDir . '/cache', publicCache: true);
+
+        $url = $transformer->url(new Image(path: 'photo.jpg', version: 'a1'), new ImageTransformation(width: 10, format: 'webp'), ['transformer' => 'glide', 'loader' => 'filesystem']);
+
+        self::assertSame(Response::HTTP_OK, $this->serveUrl($transformer, $url)->getStatusCode(), 'A versioned URL minted by url() must be served, not redirected.');
+        self::assertFileExists($this->tempDir . '/cache/glide/filesystem/photo.jpg/fm_webp,v_a1,w_10.webp');
+    }
+
+    public function testServeRedirectsALegacyUrlToThePublicCacheUrlOfTheSameVersion(): void
+    {
+        $this->copyFixtureToSource('photo.jpg');
+        $transformer = $this->createTransformer($this->tempDir . '/cache', publicCache: true);
+
+        $response = $transformer->serve(
+            $this->createLoader($this->tempDir . '/source'),
+            'photo.jpg',
+            $this->createSignedRequest('photo.jpg', ['w' => '10', 'v' => 'a1']),
+            ['transformer' => 'glide', 'loader' => 'filesystem'],
+        );
+
+        self::assertSame(Response::HTTP_MOVED_PERMANENTLY, $response->getStatusCode());
+        self::assertSame('/picasso/glide/filesystem/photo.jpg/v_a1%2Cw_10.jpg', parse_url((string) $response->headers->get('Location'), \PHP_URL_PATH));
+    }
+
     public function testServeStoresPublicCacheVariantsUnderTheCachePrefix(): void
     {
         $transformer = $this->createTransformer($this->tempDir . '/cache', publicCache: true, cachePrefix: '/image/');

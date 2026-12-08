@@ -87,6 +87,34 @@ class GlideTransformerTest extends TestCase
         self::assertStringContainsString('s=', $url);
     }
 
+    public function testUrlCarriesTheVersionOfTheOriginal(): void
+    {
+        $context = ['loader' => 'filesystem', 'transformer' => 'glide'];
+        $transformation = new ImageTransformation(width: 300);
+
+        $unversioned = $this->transformer->url(new Image(path: 'photo.jpg'), $transformation, $context);
+        $versioned = $this->transformer->url(new Image(path: 'photo.jpg', version: 'd12f1ae5'), $transformation, $context);
+        $unsafe = $this->transformer->url(new Image(path: 'photo.jpg', version: 'v=3/..'), $transformation, $context);
+
+        self::assertStringNotContainsString('v=', $unversioned);
+        self::assertStringContainsString('v=d12f1ae5', $versioned);
+        self::assertStringContainsString('v=' . hash('xxh3', 'v=3/..'), $unsafe);
+        self::assertNotSame($this->signatureOf($unversioned), $this->signatureOf($versioned));
+    }
+
+    public function testPublicCacheUrlCarriesTheVersionInTheParamsSegment(): void
+    {
+        $transformer = new GlideTransformer($this->router, new UrlAliases([], []), self::SIGN_KEY, '/tmp/cache', 'gd', null, true);
+
+        $url = $transformer->url(
+            new Image(path: 'photo.jpg', version: 'd12f1ae5'),
+            new ImageTransformation(width: 300, format: 'webp'),
+            ['loader' => 'filesystem', 'transformer' => 'glide'],
+        );
+
+        self::assertStringStartsWith('/picasso/glide/filesystem/photo.jpg/fm_webp%2Cv_d12f1ae5%2Cw_300.webp?s=', $url);
+    }
+
     public function testUrlUsesCustomTransformerName(): void
     {
         $image = new Image(path: 'photo.jpg');
@@ -590,5 +618,13 @@ class GlideTransformerTest extends TestCase
         } finally {
             ini_set('zend.exception_ignore_args', false !== $ignoreArgs ? $ignoreArgs : '');
         }
+    }
+
+    private function signatureOf(string $url): string
+    {
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        assert(is_string($query['s']));
+
+        return $query['s'];
     }
 }

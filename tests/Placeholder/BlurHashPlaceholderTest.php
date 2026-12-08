@@ -167,6 +167,19 @@ class BlurHashPlaceholderTest extends TestCase
         self::assertSame($result, $cached);
     }
 
+    public function testGenerateWithCacheKeepsEachVersionApart(): void
+    {
+        $cache = new ArrayAdapter();
+        $placeholder = new BlurHashPlaceholder($this->imagine, cache: $cache);
+        $transformation = new ImageTransformation(width: 100, height: 75);
+
+        $placeholder->generate(new Image(path: 'photo.jpg', stream: $this->createTestImageStream(100, 75), version: 'a1'), $transformation);
+
+        // The cached string of one version is never the placeholder of another
+        $this->expectException(ImageProcessingException::class);
+        $placeholder->generate(new Image(path: 'photo.jpg', version: 'b2'), $transformation);
+    }
+
     public function testGenerateWithCacheButNoPathSkipsCache(): void
     {
         $cache = new ArrayAdapter();
