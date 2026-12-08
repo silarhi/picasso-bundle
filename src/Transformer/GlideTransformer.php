@@ -566,7 +566,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
                 throw $e;
             }
 
-            throw new UndecodableImageException('Source image could not be decoded.', $e->getCode(), previous: $e);
+            throw new UndecodableImageException('Source image could not be decoded.', (int) $e->getCode(), previous: $e);
         } finally {
             if (!$lockHandedOver) {
                 $lock?->release();
@@ -720,7 +720,7 @@ final readonly class GlideTransformer implements LocalTransformerInterface, Purg
         try {
             $purged = $this->server->deleteCache($cachePath);
         } catch (Throwable $e) {
-            throw new PurgeException(sprintf('Failed to purge cache for "%s".', $path), $e->getCode(), previous: $e);
+            throw new PurgeException(sprintf('Failed to purge cache for "%s".', $path), (int) $e->getCode(), previous: $e);
         }
 
         // Glide turns the storage's Flysystem exception into false, so there is

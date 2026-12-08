@@ -128,7 +128,7 @@ final readonly class ImgixTransformer implements PurgableTransformerInterface, F
         try {
             $response = $this->httpClient->sendRequest($request);
         } catch (Throwable $e) {
-            throw new PurgeException(sprintf('Imgix purge request failed for "%s".', $path), $e->getCode(), previous: $e);
+            throw new PurgeException(sprintf('Imgix purge request failed for "%s".', $path), (int) $e->getCode(), previous: $e);
         }
 
         $statusCode = $response->getStatusCode();
