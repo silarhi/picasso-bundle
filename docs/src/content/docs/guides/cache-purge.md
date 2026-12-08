@@ -13,7 +13,7 @@ A purge throws a `PurgeException` when the cache can't be cleared: the Glide cac
 
 A variant's URL only depends on the image path and on the transformation. Replace an original under the same path, and every cache along the way keeps serving the variants of the old one: the Glide cache, a CDN, and browsers, which the [`cache_control`](/reference/routes/#error-responses) defaults let keep an image for a year, as `immutable`.
 
-Prefer a new path for each version of an image, e.g. a hash or a version in the filename (`products/shoe.3f2a1c.jpg`): VichUploader's `SmartUniqueNamer` and `UniqidNamer` already do so. The new path gets new URLs, and the old variants stop being requested. With the filesystem loader and Glide, a version in the query string (`asset()` URLs) does the same: see [Versioned paths](/sources/filesystem/#versioned-paths).
+Prefer a new path for each version of an image, e.g. a hash or a version in the filename (`products/shoe.3f2a1c.jpg`): VichUploader's `SmartUniqueNamer` and `UniqidNamer` already do so. The new path gets new URLs, and the old variants stop being requested. Front-end builds hash file names too: give the filesystem loader their [manifest](/sources/filesystem/#build-manifests), and the [asset_mapper loader](/sources/asset-mapper/) versions images by their digest.
 
 When the path must stay, purge the image as below, purge your CDN, and lower `cache_control.max_age`: a purge never reaches the copies browsers already hold.
 

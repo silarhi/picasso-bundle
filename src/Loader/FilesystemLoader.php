@@ -30,15 +30,12 @@ use function strpos;
 use function substr;
 
 /**
- * Reads images from one local directory.
+ * Reads images from one local directory, by their path relative to it.
  *
- * A path may be a URL path from `asset()` or a manifest: its query string and
- * fragment are not part of the file name. The query string (`?d12f1ae5`, `?v=3`)
- * becomes the version of the image, so its variants change with it.
- *
- * With a JSON manifest (Webpack Encore's, or AssetMapper's compiled one), a path the manifest lists is read from the
- * built file it maps to ("build/logo.png" → "build/logo.3f2a1c.png"): templates give logical paths, and the hash in
- * the file name changes the variants with the content.
+ * With a JSON manifest (Webpack Encore's, Reprise's, or AssetMapper's compiled one), a path the manifest lists is read
+ * from the built file it maps to ("build/logo.png" → "build/logo.3f2a1c.png"): templates give logical paths, and the
+ * hash in the file name changes the variants with the content. A query string in the public path (`?d12f1ae5`, `?v=3`)
+ * becomes the version of the image, so its variants change with it too.
  */
 final readonly class FilesystemLoader implements ServableLoaderInterface
 {
@@ -78,14 +75,11 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
 
     public function load(ImageReference $reference, bool $withMetadata = false): Image
     {
-        $path = $reference->path ?? '';
+        $path = ltrim($reference->path ?? '', '/');
+        $version = null;
         if ($this->manifest instanceof JsonManifest) {
-            $path = $this->resolveManifestPath($this->manifest, $path);
+            [$path, $version] = $this->resolveManifestPath($this->manifest, $path);
         }
-
-        $end = strcspn($path, '?#');
-        $version = $this->version(substr($path, $end));
-        $path = ltrim(substr($path, 0, $end), '/');
 
         if (!$this->source->exists($path)) {
             return new Image(path: $path, version: $version);
@@ -95,7 +89,7 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
     }
 
     /**
-     * The version a query string stands for, null without one:
+     * The version the query string of a public path stands for, null without one:
      *
      * - the query itself when it is a token safe in URLs and file names (`?d12f1ae5`);
      * - the value of a lone `v` param when it is such a token (`?v=3`);
@@ -132,18 +126,20 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
     }
 
     /**
-     * The built file a manifest maps a logical path to, with the query string of the public path (a version), or the
-     * path unchanged when the manifest does not list it.
+     * The built file a manifest maps a logical path to and its version, from the query string of the public path, or
+     * the path unchanged and no version when the manifest does not list it.
      *
      * A public path holds what precedes the build directory in URLs: a base path ("/myapp/build/logo.3f2a1c.png", for
      * an application in a subdirectory) or a CDN origin ("https://cdn.example.com/build/…"). The file path starts at
      * the manifest's directory; should that name appear several times, the first file path that exists wins.
+     *
+     * @return array{string, string|null} The file path and the version
      */
-    private function resolveManifestPath(JsonManifest $manifest, string $path): string
+    private function resolveManifestPath(JsonManifest $manifest, string $path): array
     {
-        $publicPath = $manifest->get(ltrim(substr($path, 0, strcspn($path, '?#')), '/'));
+        $publicPath = $manifest->get($path);
         if (null === $publicPath) {
-            return $path;
+            return [$path, null];
         }
 
         $end = strcspn($publicPath, '?#');
@@ -171,7 +167,7 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
             }
         }
 
-        return $file . substr($publicPath, $end);
+        return [$file, $this->version(substr($publicPath, $end))];
     }
 
     /**

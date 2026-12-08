@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BC break:** the filesystem loader reads `src` as a file path again, as before 2.11: the query string of an `asset()` URL (`/build/logo.png?d12f1ae5`) is no longer cut off nor taken as the version, so such a path is a missing image. Give the logical path and the build's `manifest` instead (`src="build/logo.png"`): a query string in a public path of the manifest is the version ([Build manifests](https://picasso-bundle.silarhi.dev/sources/filesystem/#build-manifests)).
 - The digest of an AssetMapper asset is its version: Glide variant URLs of asset_mapper images carry it (`v=…`) and change with the content of the image. Existing variant URLs change once, on upgrade, and their variants are rendered again.
 
 ## [2.12.1] - 2026-12-08

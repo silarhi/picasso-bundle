@@ -43,14 +43,21 @@ class ChainLoaderTest extends TestCase
         self::assertNotNull($image->resolveStream());
     }
 
-    public function testLoadsAVersionedAssetUrlWithTheFirstLoaderHoldingIt(): void
+    public function testKeepsTheVersionOfTheLoaderHoldingTheImage(): void
     {
-        $chain = $this->createChain([
-            'entities' => new FilesystemLoader(self::FIXTURES . '/Entity'),
-            'fixtures' => new FilesystemLoader(self::FIXTURES),
-        ]);
+        $manifest = tempnam(sys_get_temp_dir(), 'picasso-manifest');
+        file_put_contents($manifest, json_encode(['hero.jpg' => '/photo.jpg?d12f1ae5'], \JSON_THROW_ON_ERROR));
 
-        $image = $chain->load(new ImageReference('/photo.jpg?d12f1ae5'));
+        try {
+            $chain = $this->createChain([
+                'entities' => new FilesystemLoader(self::FIXTURES . '/Entity'),
+                'fixtures' => new FilesystemLoader(self::FIXTURES, $manifest),
+            ]);
+
+            $image = $chain->load(new ImageReference('hero.jpg'));
+        } finally {
+            unlink($manifest);
+        }
 
         self::assertSame('fixtures', $image->loader);
         self::assertSame('photo.jpg', $image->path);
