@@ -43,4 +43,4 @@ The query string is the version of the image. Glide variant URLs carry it, and t
 <twig:Picasso:Image src="{{ asset('build/logo.png') }}" loader="assets" width="200" height="80" alt="Logo" />
 ```
 
-A version that is not a short token of letters, digits, `.`, `_` and `-` (`v=3`) is hashed. Imgix URLs leave the version out: Imgix advises against fingerprints in query strings, so give each version its own file name there.
+The version is the query itself when it is a short token of letters, digits, `.`, `_` and `-` (`?d12f1ae5`), or the value of a lone `v` param (`?v=3` gives `3`). Any other query is hashed, its params sorted first: `?b=2&a=1` and `?a=1&b=2` are the same version. Imgix URLs leave the version out: Imgix advises against fingerprints in query strings, so give each version its own file name there.

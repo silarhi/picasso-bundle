@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Silarhi\PicassoBundle\Loader;
 
+use function count;
 use function hash;
 use function preg_match;
 
@@ -22,15 +23,15 @@ use Silarhi\PicassoBundle\Source\LocalImageSource;
 
 use function str_starts_with;
 use function strcspn;
+use function strlen;
 use function substr;
 
 /**
  * Reads images from one local directory.
  *
  * A path may be a URL path from `asset()` or a manifest: its query string and
- * fragment are not part of the file name. The query string (a version such as
- * `?v=3` or `?d12f1ae5`) becomes the version of the image, so its variants change
- * with it.
+ * fragment are not part of the file name. The query string (`?d12f1ae5`, `?v=3`)
+ * becomes the version of the image, so its variants change with it.
  */
 final readonly class FilesystemLoader implements ServableLoaderInterface
 {
@@ -39,6 +40,12 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
      * treat specially, and no leading dot (a hidden file name).
      */
     private const TOKEN = '/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/';
+
+    /**
+     * The param of a query holding only a version (`?v=3`), as a static version
+     * strategy with `version_format: '%%s?v=%%s'` writes it.
+     */
+    private const VERSION_PARAM = 'v';
 
     private LocalImageSource $source;
 
@@ -62,8 +69,11 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
     }
 
     /**
-     * The version a query string stands for: the query itself when it is a token safe in URLs and file names
-     * (`d12f1ae5`), else a hash of it (`v=3`). Null without a query.
+     * The version a query string stands for, null without one:
+     *
+     * - the query itself when it is a token safe in URLs and file names (`?d12f1ae5`);
+     * - the value of a lone `v` param when it is such a token (`?v=3`);
+     * - else a hash of its params, sorted so their order does not matter (`?b=2&a=1` is `?a=1&b=2`).
      *
      * @param string $suffix What follows the file name: "?query#fragment", "?query", "#fragment" or ""
      */
@@ -74,11 +84,25 @@ final readonly class FilesystemLoader implements ServableLoaderInterface
         }
 
         $query = substr($suffix, 1, strcspn($suffix, '#') - 1);
-        if ('' === $query) {
+        if (1 === preg_match(self::TOKEN, $query)) {
+            return $query;
+        }
+
+        $params = array_values(array_filter(explode('&', $query), static fn (string $param): bool => '' !== $param));
+        if ([] === $params) {
             return null;
         }
 
-        return 1 === preg_match(self::TOKEN, $query) ? $query : hash('xxh3', $query);
+        if (1 === count($params) && str_starts_with($params[0], self::VERSION_PARAM . '=')) {
+            $value = substr($params[0], strlen(self::VERSION_PARAM . '='));
+            if (1 === preg_match(self::TOKEN, $value)) {
+                return $value;
+            }
+        }
+
+        sort($params, \SORT_STRING);
+
+        return hash('xxh3', implode('&', $params));
     }
 
     public function getSource(): LocalImageSource

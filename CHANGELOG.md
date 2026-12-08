@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Versioned originals: the query string of a filesystem path (an `asset()` URL such as `logo.png?v=3`, or a JSON manifest value such as `/build/logo.png?d12f1ae5`) is the version of the image, in the new `Image::$version`. Glide variant URLs carry it (`v=d12f1ae5`, or `v_d12f1ae5` in the public-cache params segment), and the Glide cache, the guessed dimensions and the BlurHash strings are kept per version, so a new version gets new variants under the same path. A version that is not a short token of URL-safe characters is hashed. Imgix URLs leave it out: Imgix advises against query-string fingerprints ([Versioned paths](https://picasso-bundle.silarhi.dev/sources/filesystem/#versioned-paths)).
+- Versioned originals: the query string of a filesystem path (an `asset()` URL such as `logo.png?v=3`, or a JSON manifest value such as `/build/logo.png?d12f1ae5`) is the version of the image, in the new `Image::$version`. Glide variant URLs carry it (`v=d12f1ae5`, or `v_d12f1ae5` in the public-cache params segment), and the Glide cache, the guessed dimensions and the BlurHash strings are kept per version, so a new version gets new variants under the same path. `?v=3` gives the version `3`, and any other query a hash of its params, sorted so their order does not matter. Imgix URLs leave it out: Imgix advises against query-string fingerprints ([Versioned paths](https://picasso-bundle.silarhi.dev/sources/filesystem/#versioned-paths)).
 
 ### Changed
 
