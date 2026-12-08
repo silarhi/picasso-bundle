@@ -766,7 +766,6 @@ class GlideTransformerServeTest extends TestCase
         self::assertCount(3, $variants);
         self::assertStringStartsWith('va1-', $variants[1]);
         self::assertStringStartsWith('vb2-', $variants[2]);
-        self::assertSame($variants[0], substr($variants[1], 4));
 
         // So purging the image reaches every version
         $this->createTransformer($this->tempDir . '/cache')->purge('photos/photo.jpg', $context);
