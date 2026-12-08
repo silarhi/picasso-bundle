@@ -70,7 +70,7 @@ final readonly class ChainLoader implements ImageLoaderInterface
                 continue;
             }
 
-            $image = new Image($image->path, $image->stream, $image->width, $image->height, $image->mimeType, $name);
+            $image = new Image($image->path, $image->stream, $image->width, $image->height, $image->mimeType, $name, $image->version);
 
             if (null === $reference->path || $this->holds($loader, $image->path ?? '')) {
                 return $image;

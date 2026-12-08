@@ -78,7 +78,8 @@ final readonly class BlurHashPlaceholder implements PlaceholderInterface
             $loader = isset($context['loader']) && is_string($context['loader']) ? $context['loader'] : '';
             $cacheKey = CacheKeyGenerator::generate('blurhash', [
                 $loader,
-                $image->path,
+                // Versioned only when it has one, so the keys of unversioned images stay as they were
+                $image->path . (null !== $image->version ? '?' . $image->version : ''),
                 $transformation->width ?? 0,
                 $transformation->height ?? 0,
                 $this->componentsX,

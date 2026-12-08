@@ -19,8 +19,11 @@ use Throwable;
 final readonly class Image
 {
     /**
-     * @param string|null $loader Name of the loader that loaded the image, set when another loader (e.g. a chain)
-     *                            delegated to it. Generated URLs name this loader instead of the requested one.
+     * @param string|null $loader  Name of the loader that loaded the image, set when another loader (e.g. a chain)
+     *                             delegated to it. Generated URLs name this loader instead of the requested one.
+     * @param string|null $version Version of the original, from the query string of its path (an asset() URL):
+     *                             a token safe in URLs and file names. Variant URLs and caches include it, so a new
+     *                             version gets new variants under the same path.
      */
     public function __construct(
         public ?string $path = null,
@@ -30,6 +33,7 @@ final readonly class Image
         public ?int $height = null,
         public ?string $mimeType = null,
         public ?string $loader = null,
+        public ?string $version = null,
     ) {
     }
 

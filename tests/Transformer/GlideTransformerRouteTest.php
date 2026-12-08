@@ -111,6 +111,7 @@ class GlideTransformerRouteTest extends TestCase
     public static function reservedParameters(): iterable
     {
         yield 'transformation param' => ['w'];
+        yield 'version' => ['v'];
         yield 'signature' => ['s'];
         yield 'fragment' => ['_fragment'];
     }

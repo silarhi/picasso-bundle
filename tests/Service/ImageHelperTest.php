@@ -267,6 +267,21 @@ class ImageHelperTest extends TestCase
         self::assertSame(768, $data->height);
     }
 
+    public function testImageDataGuessesTheDimensionsOfEachVersionApart(): void
+    {
+        $stream = fopen('php://memory', 'r+');
+        self::assertNotFalse($stream);
+        $this->pipeline->method('load')
+            ->willReturn(new Image(path: 'photo.jpg', stream: $stream, version: 'a1'));
+        $this->metadataGuesser->expects(self::once())
+            ->method('guess')
+            ->with(self::isInstanceOf(Closure::class), 'filesystem:photo.jpg?a1')
+            ->willReturn(['width' => 1024, 'height' => 768, 'mimeType' => 'image/jpeg']);
+        $this->configureSrcsetGenerator();
+
+        $this->createHelper()->imageData(src: 'photo.jpg?a1', sizes: '100vw');
+    }
+
     public function testImageDataGeneratesPlaceholder(): void
     {
         $stream = fopen('php://memory', 'r+');

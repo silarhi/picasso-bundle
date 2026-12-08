@@ -714,7 +714,8 @@ final readonly class ImageHelper implements ImageHelperInterface
         $this->stopwatch?->start('picasso.metadata_guess', 'picasso');
         $guessed = $this->metadataGuesser->guess(
             $image->resolveStream(...),
-            $loaderName . ':' . $image->path,
+            // A new version of the original has dimensions of its own
+            $loaderName . ':' . $image->path . (null !== $image->version ? '?' . $image->version : ''),
         );
         $this->stopwatch?->stop('picasso.metadata_guess');
 

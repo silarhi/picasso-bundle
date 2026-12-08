@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.0] - Unreleased
+
+### Added
+
+- Versioned originals: the query string of a filesystem path (an `asset()` URL such as `logo.png?v=3`, or a JSON manifest value such as `/build/logo.png?d12f1ae5`) is the version of the image, in the new `Image::$version`. Glide variant URLs carry it (`v=d12f1ae5`, or `v_d12f1ae5` in the public-cache params segment), and the Glide cache, the guessed dimensions and the BlurHash strings are kept per version, so a new version gets new variants under the same path. `?v=3` gives the version `3`, and any other query a hash of its params, sorted so their order does not matter. Imgix URLs leave it out: Imgix advises against query-string fingerprints ([Versioned paths](https://picasso-bundle.silarhi.dev/sources/filesystem/#versioned-paths)).
+
+### Changed
+
+- `v` is reserved in the query string of a Glide URL: a [route serving images](https://picasso-bundle.silarhi.dev/guides/private-images/) can no longer have a parameter named `v`.
+
+### Fixed
+
+- The filesystem loader ignores the query string and fragment of a path when it reads the file: an `asset()` URL with a version used to be treated as a missing image, with no dimensions and a variant URL that 404s.
+
 ## [2.10.1] - 2026-12-07
 
 ### Fixed
@@ -308,6 +322,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[2.11.0]: https://github.com/silarhi/picasso-bundle/compare/v2.10.1...v2.11.0
 [2.10.1]: https://github.com/silarhi/picasso-bundle/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/silarhi/picasso-bundle/compare/v2.9.1...v2.10.0
 [2.9.1]: https://github.com/silarhi/picasso-bundle/compare/v2.9.0...v2.9.1
