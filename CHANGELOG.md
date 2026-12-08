@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - Unreleased
+
+### Added
+
+- Build manifests: the new `manifest` option of filesystem loaders names the JSON manifest of a front-end build (Webpack Encore's `public/build/manifest.json`, AssetMapper's compiled `public/assets/manifest.json`). A path it lists is read from the built file it maps to (`build/images/logo.png` → `build/images/logo.3f2a1c.png`), so templates give logical paths without `asset()`, and the hash in the file name busts the caches. Public paths of an application in a subdirectory (`/myapp/build/…`) or on a CDN (`https://cdn.example.com/build/…`) are read from the manifest's directory on ([Build manifests](https://picasso-bundle.silarhi.dev/sources/filesystem/#build-manifests)).
+- The asset_mapper loader reads the compiled copy of an asset in the public directory once `asset-map:compile` has run, so applications may deploy their public directory without the asset sources ([AssetMapper](https://picasso-bundle.silarhi.dev/sources/asset-mapper/)). `AssetMapperLoader` takes the public assets filesystem as an optional second argument.
+
+### Changed
+
+- The digest of an AssetMapper asset is its version: Glide variant URLs of asset_mapper images carry it (`v=…`) and change with the content of the image. Existing variant URLs change once, on upgrade, and their variants are rendered again.
+
 ## [2.12.1] - 2026-12-08
 
 ### Fixed
@@ -334,6 +345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[2.13.0]: https://github.com/silarhi/picasso-bundle/compare/v2.12.1...HEAD
 [2.12.1]: https://github.com/silarhi/picasso-bundle/compare/v2.12.0...v2.12.1
 [2.12.0]: https://github.com/silarhi/picasso-bundle/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/silarhi/picasso-bundle/compare/v2.10.1...v2.11.0
