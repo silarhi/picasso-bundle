@@ -32,7 +32,7 @@ vich_uploader:
 # config/packages/picasso.yaml
 picasso:
     loaders:
-        product_image: { type: vich } # serves the "product_image" mapping
+        product_image: vich # serves the "product_image" mapping (since 2.12; before, { type: vich })
         avatars: { type: vich, mapping: user_avatar } # or pick the mapping explicitly
 ```
 
