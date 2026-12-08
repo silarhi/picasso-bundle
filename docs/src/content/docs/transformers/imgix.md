@@ -5,7 +5,7 @@ sidebar:
     order: 3
 ---
 
-[Imgix](https://imgix.com/) processes images on its CDN.
+[Imgix](https://www.imgix.com/) processes images on its CDN.
 
 ```yaml
 # config/packages/picasso.yaml
