@@ -14,19 +14,17 @@ declare(strict_types=1);
 namespace Silarhi\PicassoBundle\Tests\Service;
 
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Silarhi\PicassoBundle\Exception\PlaceholderNotFoundException;
 use Silarhi\PicassoBundle\Placeholder\PlaceholderInterface;
 use Silarhi\PicassoBundle\Service\PlaceholderRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 
 class PlaceholderRegistryTest extends TestCase
 {
     public function testGetReturnsPlaceholder(): void
     {
         $placeholder = self::createStub(PlaceholderInterface::class);
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('blur')->willReturn(true);
-        $container->expects(self::any())->method('get')->with('blur')->willReturn($placeholder);
+        $container = new ServiceLocator(['blur' => static fn (): PlaceholderInterface => $placeholder]);
 
         $registry = new PlaceholderRegistry($container);
 
@@ -35,8 +33,7 @@ class PlaceholderRegistryTest extends TestCase
 
     public function testHasReturnsTrueForKnownPlaceholder(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('blur')->willReturn(true);
+        $container = new ServiceLocator(['blur' => static fn (): PlaceholderInterface => self::createStub(PlaceholderInterface::class)]);
 
         $registry = new PlaceholderRegistry($container);
 
@@ -45,8 +42,7 @@ class PlaceholderRegistryTest extends TestCase
 
     public function testHasReturnsFalseForUnknownPlaceholder(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new PlaceholderRegistry($container);
 
@@ -55,8 +51,7 @@ class PlaceholderRegistryTest extends TestCase
 
     public function testGetThrowsForUnknownPlaceholder(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new PlaceholderRegistry($container);
 

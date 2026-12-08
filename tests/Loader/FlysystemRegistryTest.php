@@ -15,18 +15,16 @@ namespace Silarhi\PicassoBundle\Tests\Loader;
 
 use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Silarhi\PicassoBundle\Exception\InvalidMetadataException;
 use Silarhi\PicassoBundle\Loader\FlysystemRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 
 class FlysystemRegistryTest extends TestCase
 {
     public function testGetReturnsStorage(): void
     {
         $storage = self::createStub(FilesystemOperator::class);
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('default')->willReturn(true);
-        $container->expects(self::any())->method('get')->with('default')->willReturn($storage);
+        $container = new ServiceLocator(['default' => static fn (): FilesystemOperator => $storage]);
 
         $registry = new FlysystemRegistry($container);
 
@@ -35,8 +33,7 @@ class FlysystemRegistryTest extends TestCase
 
     public function testGetThrowsForUnknownStorage(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new FlysystemRegistry($container);
 
@@ -47,8 +44,7 @@ class FlysystemRegistryTest extends TestCase
 
     public function testHasReturnsTrueForKnownStorage(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('default')->willReturn(true);
+        $container = new ServiceLocator(['default' => static fn (): FilesystemOperator => self::createStub(FilesystemOperator::class)]);
 
         $registry = new FlysystemRegistry($container);
 
@@ -57,8 +53,7 @@ class FlysystemRegistryTest extends TestCase
 
     public function testHasReturnsFalseForUnknownStorage(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new FlysystemRegistry($container);
 

@@ -20,6 +20,7 @@ use Silarhi\PicassoBundle\Dto\ImageTransformation;
 use Silarhi\PicassoBundle\Exception\TransformerNotFoundException;
 use Silarhi\PicassoBundle\Placeholder\TransformerPlaceholder;
 use Silarhi\PicassoBundle\Service\TransformerRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 
 class TransformerPlaceholderTest extends TestCase
@@ -41,9 +42,7 @@ class TransformerPlaceholderTest extends TestCase
             )
             ->willReturn('/picasso/blur.jpg');
 
-        $locator = $this->createMock(ContainerInterface::class);
-        $locator->expects(self::any())->method('has')->with('glide')->willReturn(true);
-        $locator->expects(self::any())->method('get')->with('glide')->willReturn($transformer);
+        $locator = new ServiceLocator(['glide' => static fn (): ImageTransformerInterface => $transformer]);
         $registry = new TransformerRegistry($locator);
 
         $placeholder = new TransformerPlaceholder($registry, size: 10, blur: 5, quality: 30, fit: 'crop', format: 'jpg');
@@ -71,9 +70,7 @@ class TransformerPlaceholderTest extends TestCase
             )
             ->willReturn('/picasso/blur-custom.jpg');
 
-        $locator = $this->createMock(ContainerInterface::class);
-        $locator->expects(self::any())->method('has')->with('glide')->willReturn(true);
-        $locator->expects(self::any())->method('get')->with('glide')->willReturn($transformer);
+        $locator = new ServiceLocator(['glide' => static fn (): ImageTransformerInterface => $transformer]);
         $registry = new TransformerRegistry($locator);
 
         $placeholder = new TransformerPlaceholder($registry, size: 20, blur: 15, quality: 50, fit: 'crop', format: 'jpg');

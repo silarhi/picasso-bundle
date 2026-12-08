@@ -18,15 +18,14 @@ use Psr\Container\ContainerInterface;
 use Silarhi\PicassoBundle\Exception\LoaderNotFoundException;
 use Silarhi\PicassoBundle\Loader\ImageLoaderInterface;
 use Silarhi\PicassoBundle\Service\LoaderRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 
 class LoaderRegistryTest extends TestCase
 {
     public function testGetReturnsLoader(): void
     {
         $loader = self::createStub(ImageLoaderInterface::class);
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('filesystem')->willReturn(true);
-        $container->expects(self::any())->method('get')->with('filesystem')->willReturn($loader);
+        $container = new ServiceLocator(['filesystem' => static fn (): ImageLoaderInterface => $loader]);
 
         $registry = new LoaderRegistry($container);
 
@@ -35,8 +34,7 @@ class LoaderRegistryTest extends TestCase
 
     public function testHasReturnsTrueForKnownLoader(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('filesystem')->willReturn(true);
+        $container = new ServiceLocator(['filesystem' => static fn (): ImageLoaderInterface => self::createStub(ImageLoaderInterface::class)]);
 
         $registry = new LoaderRegistry($container);
 
@@ -45,8 +43,7 @@ class LoaderRegistryTest extends TestCase
 
     public function testHasReturnsFalseForUnknownLoader(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new LoaderRegistry($container);
 
@@ -55,8 +52,7 @@ class LoaderRegistryTest extends TestCase
 
     public function testGetThrowsForUnknownLoader(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new LoaderRegistry($container);
 

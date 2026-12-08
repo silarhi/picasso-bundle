@@ -35,6 +35,7 @@ use Silarhi\PicassoBundle\Service\MetadataGuesserInterface;
 use Silarhi\PicassoBundle\Service\PlaceholderRegistry;
 use Silarhi\PicassoBundle\Service\SrcsetGenerator;
 use Silarhi\PicassoBundle\Service\TransformerRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -57,15 +58,11 @@ class ImageHelperTest extends TestCase
         $this->metadataGuesser = $this->createMock(MetadataGuesserInterface::class);
         $this->glideTransformer = self::createStub(ImageTransformerInterface::class);
 
-        $transformerLocator = $this->createMock(ContainerInterface::class);
-        $transformerLocator->expects(self::any())->method('has')->with('glide')->willReturn(true);
-        $transformerLocator->expects(self::any())->method('get')->with('glide')->willReturn($this->glideTransformer);
+        $transformerLocator = new ServiceLocator(['glide' => fn (): ImageTransformerInterface => $this->glideTransformer]);
         $this->transformerRegistry = new TransformerRegistry($transformerLocator);
 
         $this->mockPlaceholder = $this->createMock(PlaceholderInterface::class);
-        $placeholderLocator = $this->createMock(ContainerInterface::class);
-        $placeholderLocator->method('has')->willReturnCallback(static fn (string $name): bool => 'blur' === $name);
-        $placeholderLocator->expects(self::any())->method('get')->with('blur')->willReturn($this->mockPlaceholder);
+        $placeholderLocator = new ServiceLocator(['blur' => fn (): PlaceholderInterface => $this->mockPlaceholder]);
         $this->placeholderRegistry = new PlaceholderRegistry($placeholderLocator);
 
         $loaderLocator = $this->createMock(ContainerInterface::class);
