@@ -117,7 +117,7 @@ PicassoBundle solves this the same way Next.js Image did for React:
   [VichUploaderBundle](https://github.com/dustin10/VichUploaderBundle), remote URLs, AssetMapper assets
 - **Local or CDN transforms** —
   [Glide](https://glide.thephpleague.com/) for self-hosted,
-  [Imgix](https://imgix.com/) for CDN, or bring your own
+  [Imgix](https://www.imgix.com/) for CDN, or bring your own
 - **Signed URLs** — HMAC-signed transformation URLs prevent abuse
 - **Private images** — serve thumbnails from your own routes, behind your security voters, with the same srcset and formats
 - **PSR-6 metadata caching** — dimension detection and BlurHash results cached

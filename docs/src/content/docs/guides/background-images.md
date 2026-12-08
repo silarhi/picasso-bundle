@@ -13,7 +13,7 @@ A `<picture>` does not fit everywhere: CSS backgrounds, or markup the component 
 
 ## CSS backgrounds: `picasso_image_set()`
 
-`picasso_image_set()` returns a CSS [`image-set()`](https://developer.mozilla.org/en-US/docs/Web/CSS/image/image-set) of the image: one candidate per configured format and pixel density, so the browser picks the format it decodes and the resolution of the screen:
+`picasso_image_set()` returns a CSS [`image-set()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/image/image-set) of the image: one candidate per configured format and pixel density, so the browser picks the format it decodes and the resolution of the screen:
 
 ```twig
 {# templates/home/index.html.twig #}
