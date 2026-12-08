@@ -14,9 +14,9 @@ declare(strict_types=1);
 namespace Silarhi\PicassoBundle\Tests\Service;
 
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Silarhi\PicassoBundle\Exception\TransformerNotFoundException;
 use Silarhi\PicassoBundle\Service\TransformerRegistry;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 
 class TransformerRegistryTest extends TestCase
@@ -24,9 +24,7 @@ class TransformerRegistryTest extends TestCase
     public function testGetReturnsTransformer(): void
     {
         $transformer = self::createStub(ImageTransformerInterface::class);
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('glide')->willReturn(true);
-        $container->expects(self::any())->method('get')->with('glide')->willReturn($transformer);
+        $container = new ServiceLocator(['glide' => static fn (): ImageTransformerInterface => $transformer]);
 
         $registry = new TransformerRegistry($container);
 
@@ -35,8 +33,7 @@ class TransformerRegistryTest extends TestCase
 
     public function testHasReturnsTrueForKnownTransformer(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('glide')->willReturn(true);
+        $container = new ServiceLocator(['glide' => static fn (): ImageTransformerInterface => self::createStub(ImageTransformerInterface::class)]);
 
         $registry = new TransformerRegistry($container);
 
@@ -45,8 +42,7 @@ class TransformerRegistryTest extends TestCase
 
     public function testHasReturnsFalseForUnknownTransformer(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new TransformerRegistry($container);
 
@@ -55,8 +51,7 @@ class TransformerRegistryTest extends TestCase
 
     public function testGetThrowsForUnknownTransformer(): void
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $container = new ServiceLocator([]);
 
         $registry = new TransformerRegistry($container);
 

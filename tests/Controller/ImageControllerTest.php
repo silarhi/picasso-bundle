@@ -25,6 +25,7 @@ use Silarhi\PicassoBundle\Loader\ServableLoaderInterface;
 use Silarhi\PicassoBundle\Service\LoaderRegistry;
 use Silarhi\PicassoBundle\Service\TransformerRegistry;
 use Silarhi\PicassoBundle\Service\UrlAliases;
+use Silarhi\PicassoBundle\Tests\Fixtures\ServiceLocator;
 use Silarhi\PicassoBundle\Transformer\ImageTransformerInterface;
 use Silarhi\PicassoBundle\Transformer\LocalTransformerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -100,8 +101,7 @@ class ImageControllerTest extends TestCase
 
     public function testInvokeThrowsNotFoundForUnknownTransformer(): void
     {
-        $transformerContainer = $this->createMock(ContainerInterface::class);
-        $transformerContainer->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $transformerContainer = new ServiceLocator([]);
         $transformerRegistry = new TransformerRegistry($transformerContainer);
 
         $loaderContainer = self::createStub(ContainerInterface::class);
@@ -134,8 +134,7 @@ class ImageControllerTest extends TestCase
         $transformer = self::createStub(LocalTransformerInterface::class);
         $transformerRegistry = $this->createRegistry(TransformerRegistry::class, 'glide', $transformer);
 
-        $loaderContainer = $this->createMock(ContainerInterface::class);
-        $loaderContainer->expects(self::any())->method('has')->with('unknown')->willReturn(false);
+        $loaderContainer = new ServiceLocator([]);
         $loaderRegistry = new LoaderRegistry($loaderContainer);
 
         $controller = new ImageController($transformerRegistry, $loaderRegistry, $this->cacheControl(), new UrlAliases([], []));
@@ -362,9 +361,7 @@ class ImageControllerTest extends TestCase
      */
     private function createRegistry(string $registryClass, string $name, object $service): LoaderRegistry|TransformerRegistry
     {
-        $container = $this->createMock(ContainerInterface::class);
-        $container->expects(self::any())->method('has')->with($name)->willReturn(true);
-        $container->expects(self::any())->method('get')->with($name)->willReturn($service);
+        $container = new ServiceLocator([$name => static fn (): object => $service]);
 
         return new $registryClass($container);
     }
