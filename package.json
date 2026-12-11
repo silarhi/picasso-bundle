@@ -5,7 +5,7 @@
         "prettier": "^3.10.2"
     },
     "lint-staged": {
-        "*.{md,yml,yaml}": "prettier --write",
+        "*.{md,mdx,yml,yaml}": "prettier --write",
         "*.php": "vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php",
         "*.twig": "vendor/bin/twig-cs-fixer lint --fix --config=.twig-cs-fixer.php",
         "composer.json": "composer normalize"
