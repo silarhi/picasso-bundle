@@ -20,3 +20,4 @@
 /renovate.json export-ignore
 /pnpm-lock.yaml export-ignore
 /CONTRIBUTING.md export-ignore
+/pnpm-workspace.yaml export-ignore
