@@ -58,7 +58,7 @@
         "psr/http-message": "^1.1 || ^2.0",
         "psr/link": "^1.1 || ^2.0",
         "psr/log": "^1.0 || ^2.0 || ^3.0",
-        "rector/rector": "^2.9.3",
+        "rector/rector": "^2.9.4",
         "symfony/asset-mapper": "^6.4 || ^7.0 || ^8.0",
         "symfony/cache": "^6.4 || ^7.0 || ^8.0",
         "symfony/config": "^6.4 || ^7.0 || ^8.0",
