@@ -12,6 +12,7 @@
 /.prettierignore export-ignore
 /.prettierrc export-ignore
 /.twig-cs-fixer.php export-ignore
+/.claude export-ignore
 /CLAUDE.md export-ignore
 /package.json export-ignore
 /phpstan.neon export-ignore
